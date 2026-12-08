@@ -4,11 +4,32 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from app.db.session import SessionLocal
-from app.services.offer_parser import FIELD_NAMES_FA, check_offer
-from app.services.offer_store import save_offer
+from app.services.offer_flow import ACCEPTED, LIMIT, OfferOutcome, process_offer
+from app.services.offer_parser import FIELD_NAMES_FA, OfferCheck, check_offer
 
 router = Router()
 log = logging.getLogger(__name__)
+
+
+async def is_chat_admin(message: Message) -> bool:
+    if message.from_user is None:
+        return False
+    try:
+        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
+    except Exception:
+        log.exception("could not read the member status")
+        return False
+    return member.status in ("creator", "administrator")
+
+
+def format_problems(result: OfferCheck) -> str:
+    lines = ["❌ آفر نامعتبر است."]
+    if result.missing:
+        names = "، ".join(FIELD_NAMES_FA[f] for f in result.missing)
+        lines.append(f"فیلدهای کم: {names}")
+    for name, reason in result.invalid.items():
+        lines.append(f"{FIELD_NAMES_FA[name]}: {reason}")
+    return "\n".join(lines)
 
 
 @router.message(F.text)
@@ -20,21 +41,22 @@ async def on_text(message: Message):
     if not result.is_offer:
         return  # normal chat message, ignore
 
-    # save to the database; if the database is down the bot must still answer
-    try:
-        async with SessionLocal() as session:
-            await save_offer(session, message, result)
-    except Exception:
-        log.exception("could not save offer to the database")
+    # if the database is down the bot must still answer, using the format check only
+    outcome = OfferOutcome(ACCEPTED if result.is_valid else "invalid")
+    if message.from_user is not None:
+        try:
+            is_admin = await is_chat_admin(message)
+            async with SessionLocal() as session:
+                outcome = await process_offer(session, message, result, is_admin)
+        except Exception:
+            log.exception("could not process the offer with the database")
 
-    if result.is_valid:
+    if outcome.status == ACCEPTED:
         await message.reply("✅ آفر معتبر است.")
-        return
-
-    lines = ["❌ آفر نامعتبر است."]
-    if result.missing:
-        names = "، ".join(FIELD_NAMES_FA[f] for f in result.missing)
-        lines.append(f"فیلدهای کم: {names}")
-    for name, reason in result.invalid.items():
-        lines.append(f"{FIELD_NAMES_FA[name]}: {reason}")
-    await message.reply("\n".join(lines))
+    elif outcome.status == LIMIT:
+        await message.reply(
+            f"⛔ سقف آفر روزانه شما پر شده است (حداکثر {outcome.max_per_day} آفر در روز).\n"
+            "آفر بعدی از ساعت ۰۰:۰۰ به وقت ایران مجاز است."
+        )
+    else:
+        await message.reply(format_problems(result))

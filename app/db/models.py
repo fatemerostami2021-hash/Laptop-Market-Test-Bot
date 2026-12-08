@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -62,6 +63,8 @@ class GroupSettings(Base):
     offer_end_hour: Mapped[int] = mapped_column(Integer, default=22)
     max_offers_per_day: Mapped[int] = mapped_column(Integer, default=1)
     max_warnings: Mapped[int] = mapped_column(Integer, default=3)
+    # admins are exempt from the offer rules (set to false to test the rules with an admin account)
+    exempt_admins: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

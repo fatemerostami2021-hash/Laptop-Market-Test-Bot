@@ -1,14 +1,12 @@
-"""Saving offers and users to the database."""
-from zoneinfo import ZoneInfo
+"""Database helpers for users, group settings and offers."""
+from datetime import date
 
 from aiogram.types import Message
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Offer, User
+from app.db.models import GroupSettings, Offer, User
 from app.services.offer_parser import FIELD_NAMES_FA, OfferCheck
-
-TEHRAN = ZoneInfo("Asia/Tehran")
 
 
 def build_reject_reason(result: OfferCheck) -> str | None:
@@ -27,25 +25,56 @@ async def get_or_create_user(session: AsyncSession, tg_user) -> User:
         session.add(user)
     user.username = tg_user.username
     user.full_name = tg_user.full_name
+    await session.flush()  # makes sure user.id exists
     return user
 
 
-async def save_offer(session: AsyncSession, message: Message, result: OfferCheck) -> Offer | None:
-    if message.from_user is None:
-        return None  # anonymous admin / channel post: nothing to attribute
+async def get_or_create_settings(session: AsyncSession, chat_id: int) -> GroupSettings:
+    """Every group gets one settings row, created with the defaults on first use."""
+    settings = await session.get(GroupSettings, chat_id)
+    if settings is None:
+        settings = GroupSettings(chat_id=chat_id)
+        session.add(settings)
+        await session.flush()
+    return settings
 
-    user = await get_or_create_user(session, message.from_user)
-    await session.flush()  # makes sure user.id exists
 
+async def count_accepted_offers(
+    session: AsyncSession, user_id: int, chat_id: int, day: date
+) -> int:
+    """How many accepted offers this user already has in this group on this day."""
+    return await session.scalar(
+        select(func.count())
+        .select_from(Offer)
+        .where(
+            Offer.user_id == user_id,
+            Offer.chat_id == chat_id,
+            Offer.offer_date == day,
+            Offer.is_valid.is_(True),
+        )
+    )
+
+
+async def save_offer(
+    session: AsyncSession,
+    user: User,
+    message: Message,
+    result: OfferCheck,
+    *,
+    accepted: bool,
+    reject_reason: str | None,
+    day: date,
+) -> Offer:
+    """is_valid means "accepted": it passed the format check AND every rule."""
     offer = Offer(
         user_id=user.id,
         chat_id=message.chat.id,
         message_id=message.message_id,
         text=message.text or "",
         fields=result.fields,
-        is_valid=result.is_valid,
-        reject_reason=build_reject_reason(result),
-        offer_date=message.date.astimezone(TEHRAN).date(),
+        is_valid=accepted,
+        reject_reason=reject_reason,
+        offer_date=day,
     )
     session.add(offer)
     await session.commit()
