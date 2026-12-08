@@ -3,7 +3,9 @@ import logging
 from aiogram import F, Router
 from aiogram.types import Message
 
+from app.db.session import SessionLocal
 from app.services.offer_parser import FIELD_NAMES_FA, check_offer
+from app.services.offer_store import save_offer
 
 router = Router()
 log = logging.getLogger(__name__)
@@ -17,6 +19,13 @@ async def on_text(message: Message):
     result = check_offer(message.text)
     if not result.is_offer:
         return  # normal chat message, ignore
+
+    # save to the database; if the database is down the bot must still answer
+    try:
+        async with SessionLocal() as session:
+            await save_offer(session, message, result)
+    except Exception:
+        log.exception("could not save offer to the database")
 
     if result.is_valid:
         await message.reply("✅ آفر معتبر است.")
