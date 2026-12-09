@@ -4,7 +4,14 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from app.db.session import SessionLocal
-from app.services.offer_flow import ACCEPTED, LIMIT, OUTSIDE, OfferOutcome, process_offer
+from app.services.offer_flow import (
+    ACCEPTED,
+    DUPLICATE,
+    LIMIT,
+    OUTSIDE,
+    OfferOutcome,
+    process_offer,
+)
 from app.services.offer_parser import FIELD_NAMES_FA, OfferCheck, check_offer
 
 router = Router()
@@ -57,6 +64,11 @@ async def on_text(message: Message):
         await message.reply(
             f"⏰ ارسال آفر فقط از ساعت {outcome.start_hour:02d}:00 تا "
             f"{outcome.end_hour:02d}:00 به وقت ایران مجاز است."
+        )
+    elif outcome.status == DUPLICATE:
+        await message.reply(
+            f"♻️ این آفر تکراری است؛ آفر مشابهی از شما در {outcome.duplicate_days} روز گذشته ثبت شده است.\n"
+            "اگر قیمت یا مشخصات عوض شده، آفر جدید را با اطلاعات به‌روز بفرستید."
         )
     elif outcome.status == LIMIT:
         await message.reply(

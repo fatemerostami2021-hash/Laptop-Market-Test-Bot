@@ -45,6 +45,8 @@ class Offer(Base):
     fields: Mapped[dict] = mapped_column(JSON, default=dict)
     is_valid: Mapped[bool] = mapped_column(Boolean)
     reject_reason: Mapped[str | None] = mapped_column(Text)
+    # hash of (brand, model, ram, storage, price, condition): used to find duplicate offers
+    fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
     # the calendar day in the group's timezone (Asia/Tehran), used for "one offer per day"
     offer_date: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(
@@ -64,6 +66,8 @@ class GroupSettings(Base):
     max_offers_per_day: Mapped[int] = mapped_column(Integer, default=1)
     max_warnings: Mapped[int] = mapped_column(Integer, default=3)
     # admins are exempt from the offer rules (set to false to test the rules with an admin account)
+    # an identical offer from the same user is rejected for this many days (0 = check turned off)
+    duplicate_window_days: Mapped[int] = mapped_column(Integer, default=7, server_default="7")
     exempt_admins: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

@@ -4,10 +4,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.services.offer_parser import OfferCheck
+from app.services.offer_parser import OfferCheck, offer_fingerprint
 from app.services.offer_store import (
     build_reject_reason,
     count_accepted_offers,
+    find_duplicate,
     get_or_create_settings,
     get_or_create_user,
     save_offer,
@@ -17,6 +18,7 @@ ACCEPTED = "accepted"
 INVALID = "invalid"  # failed the format check
 OUTSIDE = "outside_hours"  # format is fine but it was sent outside the allowed hours
 LIMIT = "limit"      # format and hours are fine but the daily limit is used up
+DUPLICATE = "duplicate"  # same offer from the same user was already accepted recently
 
 
 @dataclass
@@ -25,6 +27,7 @@ class OfferOutcome:
     max_per_day: int = 1
     start_hour: int = 10
     end_hour: int = 22
+    duplicate_days: int = 7
 
 
 def is_within_window(hour: int, start: int, end: int) -> bool:
@@ -55,6 +58,7 @@ async def process_offer(
         return OfferOutcome(
             status, settings.max_offers_per_day,
             settings.offer_start_hour, settings.offer_end_hour,
+            settings.duplicate_window_days,
         )
 
     if not result.is_valid:
@@ -64,7 +68,9 @@ async def process_offer(
         )
         return outcome(INVALID)
 
-    # rule order: 1) format  2) allowed hours  3) daily limit
+    fingerprint = offer_fingerprint(result.fields)
+
+    # rule order: 1) format  2) allowed hours  3) daily limit  4) duplicate
     if not exempt and not is_within_window(
         local.hour, settings.offer_start_hour, settings.offer_end_hour
     ):
@@ -76,6 +82,7 @@ async def process_offer(
                 f"{settings.offer_end_hour:02d}:00)"
             ),
             day=day,
+            fingerprint=fingerprint,
         )
         return outcome(OUTSIDE)
 
@@ -87,8 +94,27 @@ async def process_offer(
                 accepted=False,
                 reject_reason=f"سقف آفر روزانه ({settings.max_offers_per_day}) پر شده",
                 day=day,
+                fingerprint=fingerprint,
             )
             return outcome(LIMIT)
 
-    await save_offer(session, user, message, result, accepted=True, reject_reason=None, day=day)
+        # same user, same laptop, same price and condition in the last N days
+        duplicate = await find_duplicate(
+            session, user.id, message.chat.id, fingerprint, day,
+            settings.duplicate_window_days,
+        )
+        if duplicate is not None:
+            await save_offer(
+                session, user, message, result,
+                accepted=False,
+                reject_reason=f"آفر تکراری (مشابه آفر پذیرفته‌شده در {duplicate.offer_date})",
+                day=day,
+                fingerprint=fingerprint,
+            )
+            return outcome(DUPLICATE)
+
+    await save_offer(
+        session, user, message, result,
+        accepted=True, reject_reason=None, day=day, fingerprint=fingerprint,
+    )
     return outcome(ACCEPTED)

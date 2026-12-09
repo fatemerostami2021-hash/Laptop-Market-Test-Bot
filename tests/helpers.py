@@ -30,6 +30,11 @@ def tehran(hour: int, minute: int = 0, day: int = 8) -> dt.datetime:
     return (local - dt.timedelta(hours=3, minutes=30)).replace(tzinfo=UTC)
 
 
+def with_price(price: str, text: str = VALID) -> str:
+    """The same offer with another price (so it is NOT a duplicate)."""
+    return text.replace("قیمت: 45000000", f"قیمت: {price}")
+
+
 NOON = tehran(12)  # inside the default window 10:00-22:00
 
 

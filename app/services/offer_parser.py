@@ -1,4 +1,5 @@
 """Offer detection and field validation (step 1: no deletion, no database)."""
+import hashlib
 import re
 from dataclasses import dataclass, field
 
@@ -103,3 +104,34 @@ def check_offer(text: str | None) -> OfferCheck:
                 invalid[name] = reason
 
     return OfferCheck(is_offer=True, fields=found, missing=missing, invalid=invalid)
+
+
+# ---- duplicate detection: a "fingerprint" of what is being sold -----------------
+# The contact is NOT part of it: the same laptop with another phone number is still a duplicate.
+FINGERPRINT_FIELDS = ["brand", "model", "ram", "storage", "price", "condition"]
+
+_CONDITION_CANON = {
+    "نو": "new", "new": "new",
+    "استوک": "used", "استاک": "used", "used": "used", "stock": "used",
+}
+_STRIP_RE = re.compile(r"[\s\-_.,،٬/\\]+")
+
+
+def _canon_text(value: str) -> str:
+    """Lower case, no spaces or punctuation: 'ThinkPad T14-Gen 3' == 'thinkpad t14 gen3'."""
+    return _STRIP_RE.sub("", normalize(value)).casefold()
+
+
+def offer_fingerprint(fields: dict[str, str]) -> str:
+    """Same laptop, same price, same condition -> same fingerprint, however it is written."""
+    parts = []
+    for name in FINGERPRINT_FIELDS:
+        value = normalize(fields.get(name, ""))
+        if name == "price":
+            canon = re.sub(r"\D", "", value)  # 45,000,000 == 45000000 == ۴۵٬۰۰۰٬۰۰۰
+        elif name == "condition":
+            canon = _CONDITION_CANON.get(value.strip().casefold(), _canon_text(value))
+        else:
+            canon = _canon_text(value)
+        parts.append(canon)
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()

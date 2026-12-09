@@ -1,5 +1,5 @@
 """Database helpers for users, group settings and offers."""
-from datetime import date
+from datetime import date, timedelta
 
 from aiogram.types import Message
 from sqlalchemy import func, select
@@ -55,6 +55,32 @@ async def count_accepted_offers(
     )
 
 
+async def find_duplicate(
+    session: AsyncSession,
+    user_id: int,
+    chat_id: int,
+    fingerprint: str,
+    day: date,
+    window_days: int,
+) -> Offer | None:
+    """An accepted offer of the same user with the same fingerprint in the last N days."""
+    if window_days <= 0:
+        return None  # the check is turned off
+    return await session.scalar(
+        select(Offer)
+        .where(
+            Offer.user_id == user_id,
+            Offer.chat_id == chat_id,
+            Offer.fingerprint == fingerprint,
+            Offer.is_valid.is_(True),
+            Offer.offer_date > day - timedelta(days=window_days),
+            Offer.offer_date <= day,
+        )
+        .order_by(Offer.id)
+        .limit(1)
+    )
+
+
 async def save_offer(
     session: AsyncSession,
     user: User,
@@ -64,6 +90,7 @@ async def save_offer(
     accepted: bool,
     reject_reason: str | None,
     day: date,
+    fingerprint: str | None = None,
 ) -> Offer:
     """is_valid means "accepted": it passed the format check AND every rule."""
     offer = Offer(
@@ -74,6 +101,7 @@ async def save_offer(
         fields=result.fields,
         is_valid=accepted,
         reject_reason=reject_reason,
+        fingerprint=fingerprint,
         offer_date=day,
     )
     session.add(offer)
