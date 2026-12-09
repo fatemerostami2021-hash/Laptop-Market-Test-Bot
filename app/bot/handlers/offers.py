@@ -4,7 +4,7 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from app.db.session import SessionLocal
-from app.services.offer_flow import ACCEPTED, LIMIT, OfferOutcome, process_offer
+from app.services.offer_flow import ACCEPTED, LIMIT, OUTSIDE, OfferOutcome, process_offer
 from app.services.offer_parser import FIELD_NAMES_FA, OfferCheck, check_offer
 
 router = Router()
@@ -53,6 +53,11 @@ async def on_text(message: Message):
 
     if outcome.status == ACCEPTED:
         await message.reply("✅ آفر معتبر است.")
+    elif outcome.status == OUTSIDE:
+        await message.reply(
+            f"⏰ ارسال آفر فقط از ساعت {outcome.start_hour:02d}:00 تا "
+            f"{outcome.end_hour:02d}:00 به وقت ایران مجاز است."
+        )
     elif outcome.status == LIMIT:
         await message.reply(
             f"⛔ سقف آفر روزانه شما پر شده است (حداکثر {outcome.max_per_day} آفر در روز).\n"

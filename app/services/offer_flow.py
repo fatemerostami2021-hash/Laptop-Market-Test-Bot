@@ -15,13 +15,30 @@ from app.services.offer_store import (
 
 ACCEPTED = "accepted"
 INVALID = "invalid"  # failed the format check
-LIMIT = "limit"      # format is fine but the daily limit is used up
+OUTSIDE = "outside_hours"  # format is fine but it was sent outside the allowed hours
+LIMIT = "limit"      # format and hours are fine but the daily limit is used up
 
 
 @dataclass
 class OfferOutcome:
     status: str
     max_per_day: int = 1
+    start_hour: int = 10
+    end_hour: int = 22
+
+
+def is_within_window(hour: int, start: int, end: int) -> bool:
+    """Is this hour (0-23) inside the allowed window [start, end)?
+
+    - start < end: normal window, e.g. 10 to 22 means 10:00 up to 21:59.
+    - start > end: window across midnight, e.g. 22 to 6.
+    - start == end: no restriction (always open).
+    """
+    if start == end:
+        return True
+    if start < end:
+        return start <= hour < end
+    return hour >= start or hour < end
 
 
 async def process_offer(
@@ -29,16 +46,38 @@ async def process_offer(
 ) -> OfferOutcome:
     settings = await get_or_create_settings(session, message.chat.id)
     user = await get_or_create_user(session, message.from_user)
-    # "one offer per day" counts calendar days in the group's timezone (Iran), not UTC
-    day = message.date.astimezone(ZoneInfo(settings.timezone)).date()
+    # days and hours are counted in the group's timezone (Iran), not UTC
+    local = message.date.astimezone(ZoneInfo(settings.timezone))
+    day = local.date()
     exempt = is_admin and settings.exempt_admins
+
+    def outcome(status: str) -> OfferOutcome:
+        return OfferOutcome(
+            status, settings.max_offers_per_day,
+            settings.offer_start_hour, settings.offer_end_hour,
+        )
 
     if not result.is_valid:
         await save_offer(
             session, user, message, result,
             accepted=False, reject_reason=build_reject_reason(result), day=day,
         )
-        return OfferOutcome(INVALID, settings.max_offers_per_day)
+        return outcome(INVALID)
+
+    # rule order: 1) format  2) allowed hours  3) daily limit
+    if not exempt and not is_within_window(
+        local.hour, settings.offer_start_hour, settings.offer_end_hour
+    ):
+        await save_offer(
+            session, user, message, result,
+            accepted=False,
+            reject_reason=(
+                f"خارج از ساعت مجاز ({settings.offer_start_hour:02d}:00 تا "
+                f"{settings.offer_end_hour:02d}:00)"
+            ),
+            day=day,
+        )
+        return outcome(OUTSIDE)
 
     if not exempt:
         used = await count_accepted_offers(session, user.id, message.chat.id, day)
@@ -49,7 +88,7 @@ async def process_offer(
                 reject_reason=f"سقف آفر روزانه ({settings.max_offers_per_day}) پر شده",
                 day=day,
             )
-            return OfferOutcome(LIMIT, settings.max_offers_per_day)
+            return outcome(LIMIT)
 
     await save_offer(session, user, message, result, accepted=True, reject_reason=None, day=day)
-    return OfferOutcome(ACCEPTED, settings.max_offers_per_day)
+    return outcome(ACCEPTED)
