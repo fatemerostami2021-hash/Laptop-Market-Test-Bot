@@ -22,7 +22,7 @@ Purpose for Fatemeh: (1) a demo she can show the client, (2) learning material, 
 - psql from Git Bash: use `-h 127.0.0.1`, not `localhost` (localhost tries IPv6 first and fails with Permission denied). To avoid retyping the password in a terminal session: `read -s -p "DB password: " PGPASSWORD; echo; export PGPASSWORD`.
 - Bot `@fr_laptop_market_test_bot` ("Laptop Market Test Bot"): privacy mode DISABLED, admin (delete messages, ban users; add-new-admins stays off) in the private test group "تست ربات بازار لپتاپ" (chat id -5506481659, only Fatemeh and the bot). Fatemeh is the group owner, so she counts as admin.
 - GitHub: `fatemerostami2021-hash/Laptop-Market-Test-Bot`, branch `main`, public for now (make it Private once real client logic is in). Commits so far: skeleton, step 1, step 2, step 3 (a189019).
-- Run bot: `python -m app.main` (stop with Ctrl+C). Tests: `python -m pytest -q` (27 pass). Migrations: `alembic revision --autogenerate -m "..."` then `alembic upgrade head`; always read the generated file first.
+- Run bot: `python -m app.main` (stop with Ctrl+C). Tests: `python -m pytest -q` (54 pass; `tests/conftest.py` forces dummy BOT_TOKEN and DATABASE_URL so tests never touch the real bot or database). Migrations: `alembic revision --autogenerate -m "..."` then `alembic upgrade head`; always read the generated file first.
 
 ## Code layout
 
@@ -32,10 +32,11 @@ app/config.py                    loads BOT_TOKEN and DATABASE_URL from .env
 app/bot/handlers/offers.py       Telegram side: logs every text message, asks if sender is admin, calls process_offer, replies
 app/services/offer_parser.py     pure logic: detects an offer (>= 2 known labels) and validates fields
 app/services/offer_flow.py       pure logic + DB: applies the rules, returns ACCEPTED / INVALID / LIMIT
-app/services/offer_store.py      DB helpers: users, group settings, counting, saving offers
+app/services/offer_store.py      DB helpers: users, group settings, counting, finding duplicates, saving offers
+app/services/enforcement.py      warnings and temporary mutes (DB only): apply_penalty
 app/db/base.py, models.py, session.py   SQLAlchemy base, tables users / offers / group_settings, async session
 alembic/                         versioned schema changes (env.py reads DATABASE_URL from app.config)
-tests/                           test_offer_parser.py (8), test_offer_flow.py (7, daily limit), test_offer_window.py (12, allowed hours); helpers.py has fake messages, `tehran(hour, minute)` and an in-memory SQLite scenario runner
+tests/                           test_offer_parser.py (8), test_offer_flow.py (7, daily limit), test_offer_window.py (12, allowed hours), test_offer_duplicate.py (13, duplicates), test_enforcement.py (5, warnings and mutes in the DB), test_moderation_handler.py (9, Telegram side with fake messages); helpers.py has fake messages, `tehran(hour, minute)` and an in-memory SQLite scenario runner
 README.md, docs/LEARNING.md      Persian project description (client demo) and learning notes; update after every step
 ```
 
@@ -45,26 +46,42 @@ Principle: rule logic stays separate from Telegram (easier to test, reusable by 
 
 - Offer template fields: برند (brand), مدل (model), رم (RAM), حافظه (storage), قیمت (price), وضعیت (condition: نو / استوک), تماس (contact: Iranian mobile or @telegram_id).
 - One offer per user per day. A "day" is the calendar day in the group's timezone (Asia/Tehran, UTC+3:30, no DST), not UTC. Only accepted offers use up the quota; invalid-format offers do not.
-- Offers allowed only 10:00 to 21:59 Iran time, i.e. start hour inclusive, end hour exclusive (columns `offer_start_hour` = 10, `offer_end_hour` = 22 in group_settings; start > end means a window across midnight, start == end means always open). The hour is taken from `message.date` converted to the group's timezone. An offer outside the window is rejected with a reply and does not use up the daily quota. Rule order: format, hours, daily limit.
+- Offers allowed only 10:00 to 21:59 Iran time, i.e. start hour inclusive, end hour exclusive (columns `offer_start_hour` = 10, `offer_end_hour` = 22 in group_settings; start > end means a window across midnight, start == end means always open). The hour is taken from `message.date` converted to the group's timezone. An offer outside the window is rejected with a reply and does not use up the daily quota. Rule order: format, hours, daily limit, duplicate.
+- Duplicate offer: same user, same group, same fingerprint (sha256 of normalized brand, model, RAM, storage, price digits, condition; contact is NOT included) among ACCEPTED offers in the last `duplicate_window_days` days (default 7, counting today; 0 turns the check off). Another seller with the same model and price is not a duplicate. A rejected duplicate does not use the daily quota. The limit check comes first, so a same-day repeat with limit 1 says "limit"; with limit 2 it says "duplicate". Admins are exempt. Known limits: "45 million" in words is not equal to 45000000, and offers saved before step 5 have no fingerprint.
 - Violating messages are deleted with a reason told to the user; three warnings lead to a temporary restriction; admins are exempt.
-- Everything configurable lives in `group_settings` (per group, row created on first offer): timezone, offer_start_hour, offer_end_hour, max_offers_per_day (1), max_warnings (3), exempt_admins (true). Never hard-code the group id (it changes if the group becomes a supergroup).
+- Everything configurable lives in `group_settings` (per group, row created on first offer): timezone, offer_start_hour, offer_end_hour, max_offers_per_day (1), max_warnings (3), exempt_admins (true), duplicate_window_days (7), enforce_rules (false = observation mode), mute_hours (24).
+- Enforcement (step 6): a rejected offer in a GROUP, from a non-exempt user, that was saved in the DB, in enforce mode: record a warning first, then delete the message, send a mention notice (not a reply, the original is gone) that deletes itself after 120 s; at max_warnings the user is muted for mute_hours through Telegram's `until_date` (no own timers), the active warnings are switched to `active = false` (history kept) and the counter restarts. Observation mode (default) only says what it would do and writes nothing. Admins, private chats and offers that could not be saved are never punished. Failures of delete or mute are logged and the notice says honestly what could not be done. Tables `warnings` and `restrictions`. Never hard-code the group id (it changes if the group becomes a supergroup).
 - `offers.is_valid` means ACCEPTED (format ok AND all rules passed); `reject_reason` holds the Persian reason.
 
 ## Progress
 
 Done and verified on her machine: bot skeleton, `/ping`, step 1 (offer detection and validation), step 2 (PostgreSQL tables through Alembic, offers and users saved with Persian reject reasons), step 3 (one offer per user per day, verified live in the group: first offer accepted, second from the same user rejected with the daily-limit message, incomplete offers do not use the quota).
 
-Step 4 (allowed hours): code, 12 tests (27 in total) and updated README, LEARNING.md were delivered as `telegram-group-bot-step4.zip` and tested only on SQLite so far. No migration is needed (the hour columns already existed). Live test still open: run the bot once, `delete from offers;`, `update group_settings set exempt_admins = false, offer_start_hour = 0, offer_end_hour = 1;`, send a valid offer (expect the "⏰ ارسال آفر فقط از ساعت ..." reply), then `update group_settings set offer_end_hour = 24;`, send the same offer (accepted, because the rejected one did not use the quota) and again (⛔ daily limit); finally restore `offer_start_hour = 10, offer_end_hour = 22, exempt_admins = true`. Messages sent while the bot was off are delivered when it starts, so wait for each reply before sending the next message, and compare `offer_date` in the table (it follows the message time, not the processing time).
+Step 4 (allowed hours): pushed (commit 3ccafe1). Live check done in part: an offer outside the window was rejected with the Persian reason stored; the rest is covered by tests. No migration was needed.
+
+Step 5 (duplicate offers): verified live and pushed (commit 2c6700f, includes the third Alembic migration).
+
+Step 6 (warnings, deletion, mutes): code, 14 new tests (54 in total, SQLite and fake messages only) and updated README and LEARNING.md were delivered as `telegram-group-bot-step6.zip`. It needs a NEW Alembic migration (expect 5 "Detected" lines: tables `warnings` and `restrictions`, index `ix_warnings_user_chat_active`, columns `group_settings.enforce_rules` and `mute_hours`): `alembic revision --autogenerate -m "add warnings restrictions and enforcement settings"` then `alembic upgrade head`. Live test still open and needs (a) the test group converted to a supergroup (ids start with -100, so group_settings gets a new row; setting "Chat history for new members" to Visible converts it), (b) a second NON-admin account, (c) the bot admin with delete messages and ban users. Procedure: observation mode first (second account sends an incomplete offer: reply starts with "🔍 حالت مشاهده", nothing deleted, no warnings row); then `update group_settings set enforce_rules = true;` and three incomplete offers from the second account (deleted + notice "اخطار 1 از 3", "2 از 3", then the 3rd also mutes for 24 h); check `warnings` (3 rows, active f) and `restrictions` (1 row); lift the mute manually in Telegram (Telegram cannot mute for less than 30 s and our unit is hours); finally `update group_settings set enforce_rules = false;` (safe default). Her own account is the owner and cannot be muted, so with `exempt_admins = false` the mute attempt only logs an error.
 
 ## Roadmap (one step at a time, test each before the next, commit after each)
 
-4. DONE in code (see Progress): allowed hours from group_settings; live test pending.
-5. Duplicate offer detection (next): decide what counts as a duplicate (same normalized text? same brand + model + price?), probably per user and per day or last N days; store a normalized fingerprint column (needs a new Alembic migration, autogenerate on her machine); a duplicate does not use up the daily quota; place it in the rule order after hours and before the daily limit, or decide with her.
-6. Violations and warnings tables, message deletion, temporary restriction after the max warnings (first real destructive step: test only in the private test group, ideally with a second account).
+Phase 1, group management (the client's explicit v1 list):
+
+1. to 5. DONE and verified live: format validation, database, one offer per day, allowed hours, duplicate offers.
+6. DONE in code (see Progress): warnings, deletion, temporary mutes, observation mode; live test pending.
 7. Daily and weekly reports.
 8. Admin commands inside Telegram (view and change group_settings without psql).
-9. Web admin panel (React or Next.js frontend, possibly on Vercel; the bot and database stay on a server).
-10. Docker, VPS deployment (the bot must run 24/7, not on Vercel), README and handover docs; ITook Trade integration only when their API docs exist; make the repo Private.
+
+Phase 2, marketplace (her idea of Dec 9, agreed as a proposed phase pending the client's answers; do not start before she says so):
+
+9. User profile: registration in a private chat with the bot (name, phone through Telegram's share-contact button, business name); users must press Start first; use aiogram FSM.
+10. Offer submission in the private chat with at most 4 photos (albums arrive as several messages sharing `media_group_id`; store Telegram `file_id`s in a new photos table, not the files); reuse the same rules (format, hours, limit, duplicates).
+11. Payment: first the user sends a receipt and an admin approves it with inline buttons; a real payment gateway only later, because Telegram has no payments in Iran and Iranian gateways need a verified account, a domain and a callback URL on a server (she must check each provider's terms). Never store card numbers or bank details, only payment status and a reference.
+12. Admin approval and publishing by the bot to the channel (bot must be admin of the channel with the post-messages right); store the published message id; offer statuses such as pending_payment, pending_review, published, rejected.
+13. Web admin panel (React or Next.js frontend, possibly on Vercel; the bot, API and database stay on a server).
+14. Docker, VPS deployment (the bot must run 24/7, not on Vercel), README and handover docs; ITook Trade integration only when their API docs exist; make the repo Private.
+
+Questions she should ask the client before phase 2: is the destination the 1200-member group or a new channel, and may users still post directly in the group; payment per offer or a membership fee; payment method and whose account; minimum and maximum number of photos; who approves payments and offers; should the allowed-hours rule apply at submission or at publishing. Price phase 2 separately from phase 1.
 
 ## Working protocol
 
@@ -74,9 +91,12 @@ Step 4 (allowed hours): code, 12 tests (27 in total) and updated README, LEARNIN
 - Test code in the container before handing it over, but say clearly when something was only tested on SQLite and not yet on her PostgreSQL.
 - Rules first, then code. Fixed deterministic rules, no AI for offer validation in v1.
 - Before a real new project: remind which skills from her skills reference list and which MCP servers (frontend, backend, database) fit, explaining what each is and why first. For this project: Addy Osmani Agent Skills (spec and planning), PostgreSQL MCP (test database only), GitHub MCP, later Playwright CLI/MCP and Claude Security for the panel phase.
-- Never ask her to paste a token or password. Warn before screenshots that show tokens. Never run destructive moderation (delete or ban) in a group with real people.
+- Never ask her to paste a token or password. Privacy: store as little personal data as possible; no card numbers. Warn before screenshots that show tokens. Never run destructive moderation (delete or ban) in a group with real people.
 
 ## Pitfalls already hit (do not repeat)
+
+- VS Code opens PowerShell by default and `psql` is not on its PATH: switch the terminal to Git Bash (Terminal: Select Default Profile). Pasting two commands into one line glued them together once (`pytest -qalembic ...`): give commands one at a time.
+- Moderation facts: a bot cannot mute members of a normal group (only supergroups), cannot mute admins or the owner, and cannot reply to a message it just deleted; converting a group to a supergroup changes its chat id (the old group_settings row stays behind).
 
 - Each new terminal window loses `PGPASSWORD` and the activated venv: re-run both. Give psql commands one at a time (two commands in one paste ask for the password twice and the second can fail silently).
 - A test offer that shows an old date or a late reply was usually sent while the bot was off; the table's `offer_date` shows the message day, not the day it was processed.

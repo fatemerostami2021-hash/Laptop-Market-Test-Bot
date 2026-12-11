@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     func,
     true,
 )
@@ -69,6 +70,43 @@ class GroupSettings(Base):
     # an identical offer from the same user is rejected for this many days (0 = check turned off)
     duplicate_window_days: Mapped[int] = mapped_column(Integer, default=7, server_default="7")
     exempt_admins: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # false = observation mode: the bot only says what it WOULD do and deletes nothing
+    enforce_rules: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # how long a user is muted after reaching max_warnings
+    mute_hours: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class WarningRecord(Base):
+    """One warning given to a user for a rejected offer."""
+
+    __tablename__ = "warnings"
+    __table_args__ = (Index("ix_warnings_user_chat_active", "user_id", "chat_id", "active"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    offer_id: Mapped[int | None] = mapped_column(ForeignKey("offers.id"))
+    reason: Mapped[str] = mapped_column(Text)
+    # active warnings are the ones that count towards the limit; they are switched off
+    # (not deleted) when the user gets muted, so the history stays for reports
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class Restriction(Base):
+    """A temporary mute that was given to a user."""
+
+    __tablename__ = "restrictions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
