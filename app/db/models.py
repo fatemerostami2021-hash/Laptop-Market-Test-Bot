@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     false,
     func,
     true,
@@ -46,6 +47,8 @@ class Offer(Base):
     fields: Mapped[dict] = mapped_column(JSON, default=dict)
     is_valid: Mapped[bool] = mapped_column(Boolean)
     reject_reason: Mapped[str | None] = mapped_column(Text)
+    # machine-readable reason for reports: invalid / outside_hours / limit / duplicate
+    reject_code: Mapped[str | None] = mapped_column(String(32))
     # hash of (brand, model, ram, storage, price, condition): used to find duplicate offers
     fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
     # the calendar day in the group's timezone (Asia/Tehran), used for "one offer per day"
@@ -72,6 +75,9 @@ class GroupSettings(Base):
     exempt_admins: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # false = observation mode: the bot only says what it WOULD do and deletes nothing
     enforce_rules: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # scheduled reports: sent privately to the group's admins after this hour (Iran time)
+    reports_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    report_hour: Mapped[int] = mapped_column(Integer, default=23, server_default="23")
     # how long a user is muted after reaching max_warnings
     mute_hours: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
     created_at: Mapped[datetime] = mapped_column(
@@ -108,5 +114,21 @@ class Restriction(Base):
     chat_id: Mapped[int] = mapped_column(BigInteger)
     until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ReportLog(Base):
+    """Which scheduled report was already sent, so a restart never sends it twice."""
+
+    __tablename__ = "report_log"
+    __table_args__ = (UniqueConstraint("chat_id", "kind", "period_end", name="uq_report_once"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(String(16))  # daily / weekly
+    period_end: Mapped[date] = mapped_column(Date)  # the last day covered (group's timezone)
+    delivered: Mapped[int] = mapped_column(Integer, default=0)  # how many admins received it
+    sent_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

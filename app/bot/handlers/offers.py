@@ -5,6 +5,7 @@ import logging
 from aiogram import F, Router
 from aiogram.types import ChatPermissions, Message
 
+from app.bot.admin import is_chat_admin
 from app.db.session import SessionLocal
 from app.services.enforcement import PenaltyResult, apply_penalty
 from app.services.offer_flow import (
@@ -25,17 +26,6 @@ _background_tasks: set[asyncio.Task] = set()
 
 
 # ---------------------------------------------------------------- helpers
-async def is_chat_admin(message: Message) -> bool:
-    if message.from_user is None:
-        return False
-    try:
-        member = await message.bot.get_chat_member(message.chat.id, message.from_user.id)
-    except Exception:
-        log.exception("could not read the member status")
-        return False
-    return member.status in ("creator", "administrator")
-
-
 def format_problems(result: OfferCheck) -> str:
     lines = ["❌ آفر نامعتبر است."]
     if result.missing:

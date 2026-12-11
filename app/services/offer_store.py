@@ -91,6 +91,7 @@ async def save_offer(
     reject_reason: str | None,
     day: date,
     fingerprint: str | None = None,
+    reject_code: str | None = None,
 ) -> Offer:
     """is_valid means "accepted": it passed the format check AND every rule."""
     offer = Offer(
@@ -101,6 +102,7 @@ async def save_offer(
         fields=result.fields,
         is_valid=accepted,
         reject_reason=reject_reason,
+        reject_code=reject_code,
         fingerprint=fingerprint,
         offer_date=day,
     )

@@ -85,6 +85,7 @@ async def process_offer(
         offer = await save_offer(
             session, user, message, result,
             accepted=False, reject_reason=build_reject_reason(result), day=day,
+            reject_code=INVALID,
         )
         return outcome(INVALID, offer)
 
@@ -103,6 +104,7 @@ async def process_offer(
             ),
             day=day,
             fingerprint=fingerprint,
+            reject_code=OUTSIDE,
         )
         return outcome(OUTSIDE, offer)
 
@@ -115,6 +117,7 @@ async def process_offer(
                 reject_reason=f"سقف آفر روزانه ({settings.max_offers_per_day}) پر شده",
                 day=day,
                 fingerprint=fingerprint,
+                reject_code=LIMIT,
             )
             return outcome(LIMIT, offer)
 
@@ -130,6 +133,7 @@ async def process_offer(
                 reject_reason=f"آفر تکراری (مشابه آفر پذیرفته‌شده در {duplicate.offer_date})",
                 day=day,
                 fingerprint=fingerprint,
+                reject_code=DUPLICATE,
             )
             return outcome(DUPLICATE, offer)
 

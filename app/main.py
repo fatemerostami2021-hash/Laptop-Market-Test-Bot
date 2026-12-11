@@ -1,12 +1,15 @@
 import asyncio
+import contextlib
 import logging
 
 from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from app.bot.handlers import offers
+from app.bot.handlers import offers, reports
 from app.config import BOT_TOKEN
+from app.db.session import SessionLocal
+from app.services.report_schedule import report_loop
 
 logging.basicConfig(level=logging.INFO)
 dp = Dispatcher()
@@ -17,12 +20,21 @@ async def ping(message: Message):
     await message.reply("pong ✅")
 
 
+# order matters: the first router with a matching handler wins, and the offers router
+# matches every text message, so the command handlers must be registered before it
+dp.include_router(reports.router)
 dp.include_router(offers.router)
 
 
 async def main():
     bot = Bot(token=BOT_TOKEN)
-    await dp.start_polling(bot)
+    scheduler = asyncio.create_task(report_loop(bot, SessionLocal))
+    try:
+        await dp.start_polling(bot)
+    finally:
+        scheduler.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await scheduler
 
 
 if __name__ == "__main__":
