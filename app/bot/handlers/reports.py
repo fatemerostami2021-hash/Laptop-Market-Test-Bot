@@ -5,29 +5,15 @@ from zoneinfo import ZoneInfo
 from aiogram import Router
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import Message
-from sqlalchemy import select
 
-from app.bot.admin import is_chat_admin
-from app.db.models import GroupSettings
+from app.bot.admin import find_group_for_private_chat, is_admin_of_any_known_group, is_chat_admin
+from app.bot.commands import set_private_menu
 from app.db.session import SessionLocal
 from app.services.offer_store import get_or_create_settings
 from app.services.reports import DAILY, WEEKLY, build_report, format_report
 
 router = Router()
 log = logging.getLogger(__name__)
-
-
-async def find_group_for_private_chat(message: Message) -> int | None:
-    """In a private chat: the only known group, if the sender is an admin there."""
-    async with SessionLocal() as session:
-        chat_ids = (await session.scalars(select(GroupSettings.chat_id))).all()
-    if len(chat_ids) != 1:
-        return None
-    try:
-        member = await message.bot.get_chat_member(chat_ids[0], message.from_user.id)
-    except Exception:
-        return None
-    return chat_ids[0] if member.status in ("creator", "administrator") else None
 
 
 @router.message(CommandStart())
@@ -38,6 +24,14 @@ async def on_start(message: Message):
         "سلام! 👋\nاگر مدیر گروه هستید، از این به بعد گزارش روزانه و هفتگی را همین‌جا برایتان می‌فرستم. "
         "برای گزارش فوری، دستور /report (امروز) یا /weekly (۷ روز اخیر) را بزنید."
     )
+    # admins get the command menu in this chat (the button next to the message box)
+    try:
+        if message.from_user and await is_admin_of_any_known_group(
+            message.bot, message.from_user.id, SessionLocal
+        ):
+            await set_private_menu(message.bot, message.from_user.id)
+    except Exception:
+        log.exception("could not set up the command menu")
 
 
 @router.message(Command("report", "weekly"))
@@ -47,7 +41,7 @@ async def on_report(message: Message, command: CommandObject):
     kind = WEEKLY if command.command == "weekly" else DAILY
 
     if message.chat.type == "private":
-        chat_id = await find_group_for_private_chat(message)
+        chat_id = await find_group_for_private_chat(message, SessionLocal)
         if chat_id is None:
             await message.answer("این دستور را داخل گروه (به‌عنوان مدیر) بزنید.")
             return

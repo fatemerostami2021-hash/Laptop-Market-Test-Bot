@@ -132,3 +132,19 @@ class ReportLog(Base):
     sent_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class AdminAction(Base):
+    """Audit trail: every change an admin makes through the bot commands."""
+
+    __tablename__ = "admin_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    admin_id: Mapped[int] = mapped_column(BigInteger)  # the admin's Telegram id
+    admin_name: Mapped[str | None] = mapped_column(String(256))
+    action: Mapped[str] = mapped_column(String(32))  # set / unmute
+    detail: Mapped[str] = mapped_column(Text)  # e.g. "max_offers_per_day: 1 -> 2"
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

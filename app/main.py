@@ -6,7 +6,8 @@ from aiogram import Bot, Dispatcher
 from aiogram.filters import Command
 from aiogram.types import Message
 
-from app.bot.handlers import offers, reports
+from app.bot.commands import sync_commands
+from app.bot.handlers import admin_commands, offers, reports
 from app.config import BOT_TOKEN
 from app.db.session import SessionLocal
 from app.services.report_schedule import report_loop
@@ -23,11 +24,16 @@ async def ping(message: Message):
 # order matters: the first router with a matching handler wins, and the offers router
 # matches every text message, so the command handlers must be registered before it
 dp.include_router(reports.router)
+dp.include_router(admin_commands.router)
 dp.include_router(offers.router)
 
 
 async def main():
     bot = Bot(token=BOT_TOKEN)
+    try:
+        await sync_commands(bot, SessionLocal)  # the "/" menu, for admins only
+    except Exception:
+        logging.exception("could not register the command menu; the bot still works")
     scheduler = asyncio.create_task(report_loop(bot, SessionLocal))
     try:
         await dp.start_polling(bot)
