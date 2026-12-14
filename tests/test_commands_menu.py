@@ -1,12 +1,15 @@
-"""The command menu is shown to admins only (step 8 follow-up)."""
+"""The command menus: sellers see seller commands, admins also see admin commands."""
 import asyncio
 from types import SimpleNamespace as NS
 
-from aiogram.types import BotCommandScopeAllChatAdministrators, BotCommandScopeChat
+from aiogram.types import (
+    BotCommandScopeAllChatAdministrators,
+    BotCommandScopeAllPrivateChats,
+    BotCommandScopeChat,
+)
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.bot import commands
-from app.bot.handlers import reports
 from app.db.base import Base
 from app.db.models import GroupSettings
 from tests.helpers import CHAT
@@ -27,8 +30,11 @@ class FakeBot:
             raise RuntimeError("chat not found")
         self.menus.append((commands_list, scope))
 
-    async def get_chat_member(self, chat_id, user_id):
-        return NS(status="administrator" if user_id in (7, 9) else "member")
+    def menu_for(self, scope_type, chat_id=None):
+        for commands_list, scope in self.menus:
+            if isinstance(scope, scope_type) and (chat_id is None or scope.chat_id == chat_id):
+                return [c.command for c in commands_list]
+        return None
 
 
 def with_db(body):
@@ -48,20 +54,32 @@ def with_db(body):
     return asyncio.run(go())
 
 
-def test_the_menu_lists_every_admin_command():
-    names = {c.command for c in commands.ADMIN_COMMANDS}
-    assert names == {"settings", "set", "history", "warnings", "unmute", "user", "report", "weekly", "help"}
-    assert all(len(c.description) <= 256 for c in commands.ADMIN_COMMANDS)
+def test_command_lists_are_valid_for_telegram():
+    for command_list in (commands.USER_COMMANDS, commands.ADMIN_COMMANDS, commands.ADMIN_PRIVATE_COMMANDS):
+        names = [c.command for c in command_list]
+        assert len(names) == len(set(names)) and len(names) <= 100
+        assert all(c.command == c.command.lower() and 1 <= len(c.description) <= 256 for c in command_list)
 
 
-def test_startup_sets_the_menu_for_group_admins_and_each_human_admin():
+def test_sellers_get_only_seller_commands_and_admins_get_both():
+    seller = {c.command for c in commands.USER_COMMANDS}
+    admin_only = {c.command for c in commands.ADMIN_COMMANDS}
+    assert seller == {"start", "profile", "register", "deleteprofile", "help", "cancel"}
+    assert {"settings", "set", "history", "warnings", "unmute", "user", "report", "weekly", "help"} == admin_only
+    private_admin = {c.command for c in commands.ADMIN_PRIVATE_COMMANDS}
+    assert {"start", "profile", "help", "settings", "unmute", "user"} <= private_admin
+    assert not private_admin & {"register", "deleteprofile", "cancel"}  # kept short: the menu buttons cover them
+
+
+def test_startup_registers_every_scope():
     async def body(factory):
         bot = FakeBot()
         done = await commands.sync_commands(bot, factory)
-        scopes = [type(scope) for _, scope in bot.menus]
-        assert scopes.count(BotCommandScopeAllChatAdministrators) == 1
-        private = sorted(scope.chat_id for _, scope in bot.menus if isinstance(scope, BotCommandScopeChat))
-        assert private == [7, 9] and done == 2  # the bot among the admins is skipped
+        assert bot.menu_for(BotCommandScopeAllPrivateChats) == [c.command for c in commands.USER_COMMANDS]
+        assert bot.menu_for(BotCommandScopeAllChatAdministrators) == [c.command for c in commands.ADMIN_COMMANDS]
+        for admin_id in (7, 9):
+            assert bot.menu_for(BotCommandScopeChat, admin_id) == [c.command for c in commands.ADMIN_PRIVATE_COMMANDS]
+        assert done == 2  # the bot among the admins is skipped
 
     with_db(body)
 
@@ -70,30 +88,7 @@ def test_an_admin_who_never_started_the_bot_does_not_stop_the_others():
     async def body(factory):
         bot = FakeBot(unreachable=(7,))
         done = await commands.sync_commands(bot, factory)
-        private = [s.chat_id for _, s in bot.menus if isinstance(s, BotCommandScopeChat)]
-        assert private == [9] and done == 1
-
-    with_db(body)
-
-
-def test_start_gives_the_menu_to_admins_but_not_to_members(monkeypatch):
-    async def body(factory):
-        monkeypatch.setattr(reports, "SessionLocal", factory)
-        for user_id, expected in ((7, 1), (8, 0)):
-            bot = FakeBot()
-            answers = []
-
-            class Msg:
-                chat = NS(type="private", id=user_id)
-                from_user = NS(id=user_id)
-
-                async def answer(self, text, **kwargs):
-                    answers.append(text)
-
-            msg = Msg()
-            msg.bot = bot
-            await reports.on_start(msg)
-            assert answers  # the greeting is always sent
-            assert len(bot.menus) == expected
+        assert bot.menu_for(BotCommandScopeChat, 7) is None
+        assert bot.menu_for(BotCommandScopeChat, 9) is not None and done == 1
 
     with_db(body)

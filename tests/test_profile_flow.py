@@ -5,10 +5,11 @@ from types import SimpleNamespace as NS
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import ReplyKeyboardRemove
+from aiogram.types import ReplyKeyboardMarkup
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.bot import keyboards as kb
 from app.bot.handlers import admin_commands, profile, reports
 from app.db.base import Base
 from app.db.models import AdminAction, GroupSettings, Profile
@@ -116,10 +117,15 @@ def test_full_registration_saves_a_clean_profile(monkeypatch):
         assert "فقط مدیران" in chat.last and len(chat.last_markup.inline_keyboard[0]) == 2
 
         await profile.on_consent(chat.callback("reg:ok"), chat.state)
+        assert "مرحله ۱ از ۳" in chat.last
+        assert chat.last_markup.keyboard[0][0].text == kb.BTN_CANCEL
         assert await chat.state.get_state() == profile.Registration.name.state
         await profile.on_name(chat.message("  فاطمه   رستمی "), chat.state)
+        assert "مرحله ۲ از ۳" in chat.last and "آیکون کیبورد" in chat.last
+        assert chat.last_markup.is_persistent  # the button must not fold away
         button = chat.last_markup.keyboard[0][0]
         assert button.request_contact is True  # Telegram's own share-my-number button
+        assert chat.last_markup.keyboard[1][0].text == kb.BTN_CANCEL
 
         await profile.on_contact(chat.message(contact=NS(user_id=USER, phone_number="989121234567")), chat.state)
         await profile.on_business(chat.message("فروشگاه لپ‌تاپ نو"), chat.state)
@@ -127,7 +133,10 @@ def test_full_registration_saves_a_clean_profile(monkeypatch):
         assert (saved.full_name, saved.phone, saved.business_name) == (
             "فاطمه رستمی", "+989121234567", "فروشگاه لپ‌تاپ نو")
         assert saved.consented_at is not None
-        assert "ثبت‌نام کامل شد" in chat.last and isinstance(chat.last_markup, ReplyKeyboardRemove)
+        assert "ثبت‌نام کامل شد" in chat.last
+        menu = chat.last_markup  # back to the persistent main menu
+        assert isinstance(menu, ReplyKeyboardMarkup) and menu.is_persistent
+        assert kb.BTN_PROFILE in [b.text for row in menu.keyboard for b in row]
         assert await chat.state.get_state() is None
 
     run(body, monkeypatch)
@@ -215,7 +224,9 @@ def test_profile_shows_the_data_or_invites_to_register(monkeypatch):
         assert "هنوز ثبت‌نام نکرده‌اید" in chat.last
         await register(chat)
         await profile.on_profile(chat.message("/profile"))
-        assert "+989121234567" in chat.last and "/deleteprofile" in chat.last
+        assert "+989121234567" in chat.last
+        buttons = [b.callback_data for b in chat.last_markup.inline_keyboard[0]]
+        assert buttons == ["reg:start", "del:ask"]  # edit and delete are buttons, not commands to type
 
     run(body, monkeypatch)
 
@@ -224,7 +235,8 @@ def test_deleting_the_profile_needs_a_confirmation(monkeypatch):
     async def body(factory):
         chat = Chat()
         await register(chat)
-        await profile.on_delete_profile(chat.message("/deleteprofile"))
+        await profile.on_delete_button(chat.callback("del:ask"))  # the button on the profile card
+        assert "برای همیشه پاک می‌شود" in chat.last
         await profile.on_delete_cancelled(chat.callback("del:no"))
         assert await stored(factory) is not None
         await profile.on_delete_confirmed(chat.callback("del:ok"))
@@ -233,19 +245,7 @@ def test_deleting_the_profile_needs_a_confirmation(monkeypatch):
     run(body, monkeypatch)
 
 
-def test_start_invites_new_sellers_and_greets_registered_ones(monkeypatch):
-    async def body(factory):
-        chat = Chat()
-        await profile.prompt_registration_if_needed(chat.message("/start"))
-        assert chat.last_markup.inline_keyboard[0][0].callback_data == "reg:start"
-        await register(chat)
-        await profile.prompt_registration_if_needed(chat.message("/start"))
-        assert "خوش آمدید فاطمه رستمی" in chat.last
-
-    run(body, monkeypatch)
-
-
-def test_the_register_button_from_start_opens_the_consent(monkeypatch):
+def test_the_register_button_opens_the_consent(monkeypatch):
     async def body(factory):
         chat = Chat()
         await profile.on_register_button(chat.callback("reg:start"), chat.state)

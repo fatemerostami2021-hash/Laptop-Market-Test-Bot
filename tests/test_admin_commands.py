@@ -169,17 +169,6 @@ def test_private_chat_works_with_one_group_and_not_with_two(monkeypatch):
     run(two, monkeypatch, groups=2)
 
 
-def test_help_is_for_admins_only(monkeypatch):
-    async def body(factory):
-        bot = FakeBot()
-        await handlers.on_help(FakeMessage(bot, MEMBER))
-        assert bot.dms == []
-        await handlers.on_help(FakeMessage(bot))
-        assert "/settings" in bot.dms[0][1] and "/unmute" in bot.dms[0][1]
-
-    run(body, monkeypatch)
-
-
 # ---- /set ----------------------------------------------------------------------------------
 def test_set_changes_a_value_and_reports_old_and_new(monkeypatch):
     async def body(factory):

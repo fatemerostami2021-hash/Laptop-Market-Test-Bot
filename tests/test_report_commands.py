@@ -130,20 +130,10 @@ def test_private_chat_with_several_groups_asks_for_the_group_command(monkeypatch
     run(body, monkeypatch, groups=2)
 
 
-def test_private_chat_of_a_non_admin_gets_no_report(monkeypatch):
+def test_private_chat_of_a_non_admin_gets_no_report_and_no_hint(monkeypatch):
     async def body():
         msg = FakeMessage(FakeBot(member_status="member"), chat_type="private")
         await reports.on_report(msg, command("report"))
-        assert "داخل گروه" in msg.answers[0]
-
-    run(body, monkeypatch)
-
-
-def test_start_greets_only_in_private_chats(monkeypatch):
-    async def body():
-        private, group = FakeMessage(FakeBot(), "private"), FakeMessage(FakeBot())
-        await reports.on_start(private)
-        await reports.on_start(group)
-        assert "گزارش" in private.answers[0] and group.answers == []
+        assert msg.answers == []  # not even "use it inside the group": the command is invisible
 
     run(body, monkeypatch)

@@ -33,12 +33,6 @@ HELP = (
 
 
 # ---------------------------------------------------------------- simple commands
-@router.message(Command("help"))
-async def on_help(message: Message):
-    if await resolve_admin_chat(message, SessionLocal) is not None:
-        await send_to_admin(message, HELP)
-
-
 @router.message(Command("settings"))
 async def on_settings(message: Message):
     chat_id = await resolve_admin_chat(message, SessionLocal)

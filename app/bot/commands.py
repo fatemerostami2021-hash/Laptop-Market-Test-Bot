@@ -1,18 +1,36 @@
-"""The command menu Telegram shows when someone types "/".
+"""The command menu Telegram shows when someone types "/" (and behind the Menu button).
 
-Telegram only lists a bot's commands if the bot registers them. They are registered for admins
-only: group admins see them in groups, and each admin also sees them in the private chat with
-the bot. Ordinary members see no menu, so they cannot even tell these commands exist.
+Telegram only lists a bot's commands if the bot registers them, per "scope":
+- everyone, in private chats: the seller commands;
+- group admins, in groups: the admin commands;
+- each admin, in the private chat with the bot: seller commands plus admin commands.
+Members never see the admin commands, so they cannot even tell they exist.
 """
 import logging
 
-from aiogram.types import BotCommand, BotCommandScopeAllChatAdministrators, BotCommandScopeChat
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeAllChatAdministrators,
+    BotCommandScopeAllPrivateChats,
+    BotCommandScopeChat,
+)
 from sqlalchemy import select
 
 from app.db.models import GroupSettings
 
 log = logging.getLogger(__name__)
 
+# for everyone in private chats
+USER_COMMANDS = [
+    BotCommand(command="start", description="شروع و منوی اصلی"),
+    BotCommand(command="profile", description="پروفایل من"),
+    BotCommand(command="register", description="ثبت‌نام یا ویرایش اطلاعات"),
+    BotCommand(command="deleteprofile", description="پاک کردن اطلاعات من"),
+    BotCommand(command="help", description="راهنما"),
+    BotCommand(command="cancel", description="لغو کار در حال انجام"),
+]
+
+# for admins
 ADMIN_COMMANDS = [
     BotCommand(command="settings", description="نمایش تنظیمات گروه"),
     BotCommand(command="set", description="تغییر یک تنظیم: /set نام مقدار"),
@@ -26,10 +44,16 @@ ADMIN_COMMANDS = [
 ]
 
 
+# an admin's private chat shows both lists: start, profile, ... then the admin commands
+ADMIN_PRIVATE_COMMANDS = [USER_COMMANDS[0], USER_COMMANDS[1], USER_COMMANDS[4]] + [
+    c for c in ADMIN_COMMANDS if c.command != "help"
+]
+
+
 async def set_private_menu(bot, user_id: int) -> bool:
-    """Show the admin commands in the private chat with this admin."""
+    """Show the seller and admin commands in the private chat with this admin."""
     try:
-        await bot.set_my_commands(ADMIN_COMMANDS, scope=BotCommandScopeChat(chat_id=user_id))
+        await bot.set_my_commands(ADMIN_PRIVATE_COMMANDS, scope=BotCommandScopeChat(chat_id=user_id))
         return True
     except Exception:
         # normally: the admin never pressed Start, so the private chat does not exist yet
@@ -38,7 +62,11 @@ async def set_private_menu(bot, user_id: int) -> bool:
 
 
 async def sync_commands(bot, session_factory) -> int:
-    """At start-up: menu for admins in groups, and in the private chat of every known admin."""
+    """At start-up: seller menu for everyone, admin menu in groups, and in each known admin's chat."""
+    try:
+        await bot.set_my_commands(USER_COMMANDS, scope=BotCommandScopeAllPrivateChats())
+    except Exception:
+        log.exception("could not set the command menu for private chats")
     try:
         await bot.set_my_commands(ADMIN_COMMANDS, scope=BotCommandScopeAllChatAdministrators())
     except Exception:
