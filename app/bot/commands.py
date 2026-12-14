@@ -19,6 +19,7 @@ ADMIN_COMMANDS = [
     BotCommand(command="history", description="۱۰ تغییر آخر"),
     BotCommand(command="warnings", description="اخطارهای یک کاربر"),
     BotCommand(command="unmute", description="برداشتن سکوت یک کاربر"),
+    BotCommand(command="user", description="پروفایل یک فروشنده"),
     BotCommand(command="report", description="گزارش امروز"),
     BotCommand(command="weekly", description="گزارش ۷ روز اخیر"),
     BotCommand(command="help", description="راهنمای دستورها"),

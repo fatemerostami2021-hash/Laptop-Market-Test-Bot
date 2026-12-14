@@ -7,7 +7,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from app.bot.commands import sync_commands
-from app.bot.handlers import admin_commands, offers, reports
+from app.bot.handlers import admin_commands, offers, profile, reports
 from app.config import BOT_TOKEN
 from app.db.session import SessionLocal
 from app.services.report_schedule import report_loop
@@ -25,6 +25,7 @@ async def ping(message: Message):
 # matches every text message, so the command handlers must be registered before it
 dp.include_router(reports.router)
 dp.include_router(admin_commands.router)
+dp.include_router(profile.router)
 dp.include_router(offers.router)
 
 

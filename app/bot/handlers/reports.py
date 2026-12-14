@@ -8,6 +8,7 @@ from aiogram.types import Message
 
 from app.bot.admin import find_group_for_private_chat, is_admin_of_any_known_group, is_chat_admin
 from app.bot.commands import set_private_menu
+from app.bot.handlers.profile import prompt_registration_if_needed
 from app.db.session import SessionLocal
 from app.services.offer_store import get_or_create_settings
 from app.services.reports import DAILY, WEEKLY, build_report, format_report
@@ -32,6 +33,10 @@ async def on_start(message: Message):
             await set_private_menu(message.bot, message.from_user.id)
     except Exception:
         log.exception("could not set up the command menu")
+    try:
+        await prompt_registration_if_needed(message)
+    except Exception:
+        log.exception("could not check the profile")
 
 
 @router.message(Command("report", "weekly"))

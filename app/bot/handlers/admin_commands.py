@@ -11,7 +11,9 @@ from aiogram.types import CallbackQuery, ChatPermissions, InlineKeyboardButton, 
 
 from app.bot.admin import is_admin_of, resolve_admin_chat, send_to_admin
 from app.db.session import SessionLocal
+from app.db.models import AdminAction
 from app.services import admin_moderation as moderation
+from app.services import profiles
 from app.services import admin_settings as cfg
 from app.services.offer_store import get_or_create_settings
 
@@ -25,6 +27,7 @@ HELP = (
     "/history   ۱۰ تغییر آخر تنظیمات و سکوت‌ها\n"
     "/warnings @نام   اخطارهای یک کاربر (یا روی پیام او ریپلای کنید)\n"
     "/unmute @نام   برداشتن سکوت و پاک کردن اخطارهای فعال\n"
+    "/user @نام   پروفایل و شماره تماس یک فروشنده (دسترسی ثبت می‌شود)\n"
     "/report   گزارش امروز     /weekly   گزارش ۷ روز اخیر"
 )
 
@@ -223,3 +226,26 @@ async def on_unmute(message: Message, command: CommandObject):
         message,
         f"🔓 سکوت {moderation.user_label(user)} برداشته شد.\nاخطارهای فعال پاک‌شده: {cleared}",
     )
+
+
+@router.message(Command("user"))
+async def on_user(message: Message, command: CommandObject):
+    chat_id = await resolve_admin_chat(message, SessionLocal)
+    if chat_id is None:
+        return
+    async with SessionLocal() as session:
+        user = await target_user(message, command, session)
+        profile = await profiles.get_profile(session, user.telegram_id) if user else None
+        if user is None:
+            text = NOT_FOUND.replace("/warnings", "/user")
+        elif profile is None:
+            text = f"{moderation.user_label(user)} هنوز ثبت‌نام نکرده است."
+        else:
+            text = profiles.format_profile(profile)
+            # personal data was read: leave a trace of who looked at whose profile
+            session.add(AdminAction(
+                chat_id=chat_id, admin_id=message.from_user.id, admin_name=message.from_user.full_name,
+                action="view_profile", detail=f"viewed the profile of {moderation.user_label(user)}",
+            ))
+            await session.commit()
+    await send_to_admin(message, text)

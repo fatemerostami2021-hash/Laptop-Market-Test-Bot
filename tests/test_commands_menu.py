@@ -50,7 +50,7 @@ def with_db(body):
 
 def test_the_menu_lists_every_admin_command():
     names = {c.command for c in commands.ADMIN_COMMANDS}
-    assert names == {"settings", "set", "history", "warnings", "unmute", "report", "weekly", "help"}
+    assert names == {"settings", "set", "history", "warnings", "unmute", "user", "report", "weekly", "help"}
     assert all(len(c.description) <= 256 for c in commands.ADMIN_COMMANDS)
 
 
