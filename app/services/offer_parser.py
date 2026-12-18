@@ -80,6 +80,11 @@ def _validate(name: str, value: str) -> str | None:
     return None
 
 
+def validate_field(name: str, value: str) -> str | None:
+    """Public wrapper: a Persian reason if the value is invalid for this field, else None."""
+    return _validate(name, normalize(value).strip())
+
+
 def check_offer(text: str | None) -> OfferCheck:
     if not text:
         return OfferCheck(is_offer=False)

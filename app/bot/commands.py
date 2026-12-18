@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 # for everyone in private chats
 USER_COMMANDS = [
     BotCommand(command="start", description="شروع و منوی اصلی"),
+    BotCommand(command="newlisting", description="ثبت آگهی جدید"),
+    BotCommand(command="mylistings", description="آگهی‌های من"),
     BotCommand(command="profile", description="پروفایل من"),
     BotCommand(command="register", description="ثبت‌نام یا ویرایش اطلاعات"),
     BotCommand(command="deleteprofile", description="پاک کردن اطلاعات من"),
@@ -45,7 +47,8 @@ ADMIN_COMMANDS = [
 
 
 # an admin's private chat shows both lists: start, profile, ... then the admin commands
-ADMIN_PRIVATE_COMMANDS = [USER_COMMANDS[0], USER_COMMANDS[1], USER_COMMANDS[4]] + [
+_USER = {c.command: c for c in USER_COMMANDS}
+ADMIN_PRIVATE_COMMANDS = [_USER["start"], _USER["newlisting"], _USER["mylistings"], _USER["profile"], _USER["help"]] + [
     c for c in ADMIN_COMMANDS if c.command != "help"
 ]
 

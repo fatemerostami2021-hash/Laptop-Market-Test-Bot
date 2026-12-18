@@ -13,7 +13,7 @@ from aiogram.types import Message
 from app.bot import keyboards as kb
 from app.bot.admin import is_admin_of_any_known_group, resolve_admin_chat, send_to_admin
 from app.bot.commands import set_private_menu
-from app.bot.handlers import admin_commands, profile, reports
+from app.bot.handlers import admin_commands, listing, profile, reports
 from app.db.session import SessionLocal
 from app.services import profiles
 
@@ -25,7 +25,9 @@ SELLER_HELP = (
     "ℹ️ راهنما\n\n"
     "1️⃣ «📝 ثبت‌نام / ویرایش»: نام و شماره تماس خود را ثبت کنید (فقط مدیران می‌بینند).\n"
     "2️⃣ «👤 پروفایل من»: اطلاعات‌تان را ببینید، ویرایش کنید یا پاک کنید.\n"
-    "3️⃣ ثبت آگهی با عکس: در به‌روزرسانی بعدی اضافه می‌شود.\n\n"
+    "3️⃣ «➕ ثبت آگهی»: برند، مدل، رم، حافظه، قیمت، وضعیت و تماس را با دکمه‌ها وارد کنید و ۱ تا ۴ عکس بفرستید.\n"
+    "4️⃣ «📋 آگهی‌های من»: وضعیت آگهی‌ها را ببینید و آگهی پرداخت‌نشده را لغو کنید.\n"
+    "پرداخت و انتشار در کانال در به‌روزرسانی بعدی اضافه می‌شود.\n\n"
     "هر وقت وسط کاری ماندید، «❌ انصراف» را بزنید."
 )
 
@@ -103,3 +105,14 @@ async def on_settings_button(message: Message, state: FSMContext):
 async def on_report_button(message: Message, state: FSMContext):
     await state.clear()
     await reports.on_report(message, CommandObject(command="report"))
+
+
+@router.message(F.text == kb.BTN_NEW_LISTING, PRIVATE)
+async def on_new_listing_button(message: Message, state: FSMContext):
+    await listing.start_listing(message, state)
+
+
+@router.message(F.text == kb.BTN_MY_LISTINGS, PRIVATE)
+async def on_my_listings_button(message: Message, state: FSMContext):
+    await state.clear()
+    await listing.show_my_listings(message)

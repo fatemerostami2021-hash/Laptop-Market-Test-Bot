@@ -173,7 +173,7 @@ async def on_business(message: Message, state: FSMContext):
         text = profiles.format_profile(profile)
     await state.clear()
     await message.answer(
-        "✅ ثبت‌نام کامل شد.\n\n" + text + "\n\nثبت آگهی در به‌روزرسانی بعدی از همین‌جا اضافه می‌شود.",
+        "✅ ثبت‌نام کامل شد.\n\n" + text + "\n\nحالا می‌توانید با «➕ ثبت آگهی» آگهی بدهید.",
         reply_markup=await menu_for(message),
     )
 

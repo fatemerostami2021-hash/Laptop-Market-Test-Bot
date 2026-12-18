@@ -7,7 +7,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from app.bot.commands import sync_commands
-from app.bot.handlers import admin_commands, menu, offers, profile, reports
+from app.bot.handlers import admin_commands, listing, menu, offers, profile, reports
 from app.config import BOT_TOKEN
 from app.db.session import SessionLocal
 from app.services.report_schedule import report_loop
@@ -27,6 +27,7 @@ dp.include_router(reports.router)
 dp.include_router(admin_commands.router)
 dp.include_router(menu.router)
 dp.include_router(profile.router)
+dp.include_router(listing.router)
 dp.include_router(offers.router)
 
 

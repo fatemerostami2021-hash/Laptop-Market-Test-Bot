@@ -64,10 +64,12 @@ def test_command_lists_are_valid_for_telegram():
 def test_sellers_get_only_seller_commands_and_admins_get_both():
     seller = {c.command for c in commands.USER_COMMANDS}
     admin_only = {c.command for c in commands.ADMIN_COMMANDS}
-    assert seller == {"start", "profile", "register", "deleteprofile", "help", "cancel"}
+    assert seller == {
+        "start", "newlisting", "mylistings", "profile", "register", "deleteprofile", "help", "cancel",
+    }
     assert {"settings", "set", "history", "warnings", "unmute", "user", "report", "weekly", "help"} == admin_only
     private_admin = {c.command for c in commands.ADMIN_PRIVATE_COMMANDS}
-    assert {"start", "profile", "help", "settings", "unmute", "user"} <= private_admin
+    assert {"start", "newlisting", "mylistings", "profile", "help", "settings", "unmute", "user"} <= private_admin
     assert not private_admin & {"register", "deleteprofile", "cancel"}  # kept short: the menu buttons cover them
 
 

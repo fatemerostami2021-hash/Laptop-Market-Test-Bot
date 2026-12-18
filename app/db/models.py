@@ -169,3 +169,43 @@ class Profile(Base):
     )
 
     user: Mapped["User"] = relationship()
+
+
+class Listing(Base):
+    """An advertisement submitted by a seller in the private chat (step 10)."""
+
+    __tablename__ = "listings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger)  # the group whose rules apply
+    # pending_payment -> pending_review -> published / rejected; cancelled, sold, expired
+    status: Mapped[str] = mapped_column(String(20), index=True)
+    fields: Mapped[dict] = mapped_column(JSON)  # brand, model, ram, storage, price, condition, contact
+    fingerprint: Mapped[str] = mapped_column(String(64), index=True)
+    offer_date: Mapped[date] = mapped_column(Date)  # the day in the group's timezone
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    photos: Mapped[list["ListingPhoto"]] = relationship(
+        back_populates="listing", order_by="ListingPhoto.position", cascade="all, delete-orphan"
+    )
+
+
+class ListingPhoto(Base):
+    """Only Telegram's file_id is stored, never the picture itself."""
+
+    __tablename__ = "listing_photos"
+    __table_args__ = (UniqueConstraint("listing_id", "position", name="uq_listing_photo_position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    file_id: Mapped[str] = mapped_column(String(256))
+
+    listing: Mapped["Listing"] = relationship(back_populates="photos")

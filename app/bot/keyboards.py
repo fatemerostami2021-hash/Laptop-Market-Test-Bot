@@ -7,6 +7,8 @@ from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
 from app.bot.admin import is_admin_of_any_known_group
 from app.services.profiles import SKIP_TEXT
 
+BTN_NEW_LISTING = "➕ ثبت آگهی"
+BTN_MY_LISTINGS = "📋 آگهی‌های من"
 BTN_PROFILE = "👤 پروفایل من"
 BTN_REGISTER = "📝 ثبت‌نام / ویرایش"
 BTN_HELP = "ℹ️ راهنما"
@@ -15,8 +17,12 @@ BTN_REPORT = "📊 گزارش امروز"
 BTN_CANCEL = "❌ انصراف"
 BTN_SHARE = "📱 ارسال شماره من"
 BTN_SKIP = SKIP_TEXT
+BTN_PHOTOS_DONE = "✅ تمام شد، ادامه"
+BTN_PHOTOS_RESET = "🗑 حذف عکس‌ها"
 
-MENU_LABELS = {BTN_PROFILE, BTN_REGISTER, BTN_HELP, BTN_SETTINGS, BTN_REPORT, BTN_CANCEL}
+MENU_LABELS = {
+    BTN_NEW_LISTING, BTN_MY_LISTINGS, BTN_PROFILE, BTN_REGISTER, BTN_HELP, BTN_SETTINGS, BTN_REPORT, BTN_CANCEL,
+}
 
 
 def _keyboard(rows: list[list[KeyboardButton]], persistent: bool = True) -> ReplyKeyboardMarkup:
@@ -27,6 +33,7 @@ def _keyboard(rows: list[list[KeyboardButton]], persistent: bool = True) -> Repl
 def main_menu(is_admin: bool = False) -> ReplyKeyboardMarkup:
     """The menu that stays at the bottom of the chat. Admins get one extra row."""
     rows = [
+        [KeyboardButton(text=BTN_NEW_LISTING), KeyboardButton(text=BTN_MY_LISTINGS)],
         [KeyboardButton(text=BTN_PROFILE), KeyboardButton(text=BTN_REGISTER)],
         [KeyboardButton(text=BTN_HELP)],
     ]
@@ -45,6 +52,13 @@ def phone_keyboard() -> ReplyKeyboardMarkup:
 
 def business_keyboard() -> ReplyKeyboardMarkup:
     return _keyboard([[KeyboardButton(text=BTN_SKIP)], [KeyboardButton(text=BTN_CANCEL)]])
+
+
+def photos_keyboard() -> ReplyKeyboardMarkup:
+    return _keyboard([
+        [KeyboardButton(text=BTN_PHOTOS_DONE), KeyboardButton(text=BTN_PHOTOS_RESET)],
+        [KeyboardButton(text=BTN_CANCEL)],
+    ])
 
 
 async def main_menu_for(bot, user_id: int, session_factory) -> ReplyKeyboardMarkup:
