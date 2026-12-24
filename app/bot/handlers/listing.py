@@ -22,9 +22,11 @@ from app.bot import keyboards as kb
 from app.bot.admin import is_admin_of
 from app.db.session import SessionLocal
 from app.services import listings as ls
+from app.services import publishing
 from app.services import profiles
 from app.services.offer_flow import ACCEPTED
 from app.services.offer_store import get_or_create_user
+from app.services.payments import payment_instructions, queue_without_payment
 
 router = Router()
 log = logging.getLogger(__name__)
@@ -288,12 +290,27 @@ async def on_confirm(callback: CallbackQuery, state: FSMContext):
     if listing is None:
         await message.answer(ls.decision_message(decision), reply_markup=menu)
         return
-    await message.answer(
-        f"✅ آگهی شما ثبت شد (شماره #{listing.id}).\n"
-        "مرحله بعدی پرداخت هزینه درج است که در به‌روزرسانی بعدی از همین‌جا فعال می‌شود. "
-        "وضعیت آگهی را در «📋 آگهی‌های من» ببینید.",
-        reply_markup=menu,
-    )
+    from app.bot.handlers.payments import notify_reviewers
+
+    if settings.listing_fee_toman <= 0:
+        async with SessionLocal() as session:
+            queued = await queue_without_payment(session, listing.id)
+        if queued:
+            await notify_reviewers(message.bot, listing.id, SessionLocal)
+        await message.answer(
+            f"✅ آگهی #{listing.id} ثبت شد. هزینه درج صفر است؛ آگهی برای بررسی مدیران فرستاده شد.",
+            reply_markup=menu,
+        )
+    else:
+        await message.answer(
+            f"✅ آگهی #{listing.id} ثبت شد.\n\n{payment_instructions(settings)}",
+            reply_markup=menu,
+            # Inline payment button is sent as a separate message below for compatibility
+        )
+        await message.answer(
+            "برای ارسال رسید، دکمه زیر را بزنید:",
+            reply_markup=buttons([[ ("📷 ارسال عکس رسید", f"pay:receipt:{listing.id}") ]]),
+        )
 
 
 @router.callback_query(F.data == "lb:restart", NewListing.confirm)
@@ -326,8 +343,18 @@ async def show_my_listings(message: Message) -> None:
         await message.answer("هنوز آگهی ثبت نکرده‌اید. «➕ ثبت آگهی» را بزنید.")
         return
     text = "📋 آگهی‌های من\n\n" + "\n\n".join(ls.format_listing_line(r) for r in rows)
-    cancellable = [[(f"❌ لغو آگهی #{r.id}", f"ml:cancel:{r.id}")] for r in rows if r.status == ls.PENDING_PAYMENT]
-    await message.answer(text, reply_markup=buttons(cancellable) if cancellable else None)
+    for row in rows:
+        if row.reject_reason and row.status == ls.REJECTED:
+            text += f"\nعلت رد آگهی #{row.id}: {row.reject_reason}"
+    actions = []
+    for row in rows:
+        if row.status == ls.PENDING_PAYMENT:
+            actions.append([("📷 ارسال رسید", f"pay:receipt:{row.id}"), (f"❌ لغو #{row.id}", f"ml:cancel:{row.id}")])
+        elif row.status == ls.REJECTED:
+            actions.append([(f"🔁 اصلاح و ارسال دوباره #{row.id}", f"pay:resubmit:{row.id}")])
+        elif row.status == ls.PUBLISHED:
+            actions.append([(f"💰 فروخته شد #{row.id}", f"ml:sold:{row.id}")])
+    await message.answer(text, reply_markup=buttons(actions) if actions else None)
 
 
 @router.message(Command("newlisting"), PRIVATE)
@@ -351,3 +378,15 @@ async def on_cancel_listing(callback: CallbackQuery):
     await callback.message.answer(
         f"🚫 آگهی #{listing_id} لغو شد." if cancelled else "این آگهی را نمی‌شود لغو کرد (قبلاً لغو یا بررسی شده است)."
     )
+
+
+@router.callback_query(F.data.startswith("ml:sold:"), F.message.chat.type == "private")
+async def on_mark_sold(callback: CallbackQuery):
+    listing_id = int(callback.data.rsplit(":", 1)[1])
+    async with SessionLocal() as session:
+        db_user = await get_or_create_user(session, callback.from_user)
+        user_id = db_user.id
+        await session.commit()
+    ok, detail = await publishing.mark_sold(callback.bot, SessionLocal, listing_id, user_id)
+    await callback.answer("انجام شد" if ok else "انجام نشد", show_alert=not ok)
+    await callback.message.answer(("✅ " if ok else "❌ ") + detail)

@@ -26,6 +26,7 @@ class SettingSpec:
     label: str  # Persian description
     minimum: int = 0
     maximum: int = 0
+    max_length: int = 0
 
 
 EDITABLE: dict[str, SettingSpec] = {
@@ -39,6 +40,11 @@ EDITABLE: dict[str, SettingSpec] = {
     "enforce_rules": SettingSpec("bool", "حذف واقعی پیام‌ها (خاموش = حالت مشاهده)"),
     "reports_enabled": SettingSpec("bool", "گزارش خودکار برای مدیران"),
     "report_hour": SettingSpec("int", "ساعت گزارش خودکار (به وقت ایران)", 0, 23),
+    "listing_fee_toman": SettingSpec("int", "هزینه درج هر آگهی به تومان (۰ = رایگان)", 0, 2_000_000_000),
+    "listing_payment_instructions": SettingSpec(
+        "text", "راهنمای پرداخت؛ برای پاک کردن مقدار «-» بفرستید", max_length=1000
+    ),
+    "listing_channel_id": SettingSpec("int", "شناسه کانال انتشار (عدد منفی؛ برای پاک کردن ۰)", -9_999_999_999_999, 0),
 }
 
 _TRUE = {"on", "true", "yes", "1", "روشن", "بله", "فعال"}
@@ -48,6 +54,15 @@ _FALSE = {"off", "false", "no", "0", "خاموش", "نه", "خیر", "غیرفع
 def parse_value(name: str, raw: str):
     """Turn what the admin typed into a valid value, or raise ValueError with a Persian reason."""
     spec = EDITABLE[name]
+    if spec.kind == "text":
+        value = raw.strip()
+        if value in {"-", "پاک", "خالی"}:
+            return ""
+        if not value:
+            raise ValueError("متن راهنما خالی است؛ برای پاک کردن آن «-» بفرستید.")
+        if len(value) > spec.max_length:
+            raise ValueError(f"متن حداکثر {spec.max_length} نویسه باشد.")
+        return value
     text = normalize(raw).strip().casefold()
     if spec.kind == "bool":
         if text in _TRUE:
@@ -59,6 +74,8 @@ def parse_value(name: str, raw: str):
         number = int(text)
     except ValueError:
         raise ValueError("مقدار باید یک عدد صحیح باشد.") from None
+    if name == "listing_channel_id" and number == 0:
+        return None
     if not spec.minimum <= number <= spec.maximum:
         raise ValueError(f"مقدار باید بین {spec.minimum} و {spec.maximum} باشد.")
     return number
@@ -67,6 +84,8 @@ def parse_value(name: str, raw: str):
 def show(value) -> str:
     if isinstance(value, bool):
         return "روشن" if value else "خاموش"
+    if isinstance(value, str):
+        return "تنظیم شده" if value else "تنظیم نشده"
     return str(value)
 
 
@@ -107,7 +126,8 @@ async def apply_change(
     session.add(
         AdminAction(
             chat_id=chat_id, admin_id=admin_id, admin_name=admin_name, action="set",
-            detail=f"{name}: {show(old)} -> {show(value)}",
+        detail=(f"{name}: updated" if isinstance(value, str) or isinstance(old, str)
+                else f"{name}: {show(old)} -> {show(value)}"),
         )
     )
     await session.commit()

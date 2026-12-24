@@ -67,9 +67,9 @@ def test_sellers_get_only_seller_commands_and_admins_get_both():
     assert seller == {
         "start", "newlisting", "mylistings", "profile", "register", "deleteprofile", "help", "cancel",
     }
-    assert {"settings", "set", "history", "warnings", "unmute", "user", "report", "weekly", "help"} == admin_only
+    assert {"settings", "set", "history", "warnings", "unmute", "user", "payments", "publish", "linkchannel", "report", "weekly", "help"} == admin_only
     private_admin = {c.command for c in commands.ADMIN_PRIVATE_COMMANDS}
-    assert {"start", "newlisting", "mylistings", "profile", "help", "settings", "unmute", "user"} <= private_admin
+    assert {"start", "newlisting", "mylistings", "profile", "help", "settings", "unmute", "user", "payments", "publish", "linkchannel"} <= private_admin
     assert not private_admin & {"register", "deleteprofile", "cancel"}  # kept short: the menu buttons cover them
 
 

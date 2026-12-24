@@ -80,6 +80,11 @@ class GroupSettings(Base):
     report_hour: Mapped[int] = mapped_column(Integer, default=23, server_default="23")
     # how long a user is muted after reaching max_warnings
     mute_hours: Mapped[int] = mapped_column(Integer, default=24, server_default="24")
+    # Manual per-listing payment. Keep seller-submitted receipts separate from settings.
+    listing_fee_toman: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    listing_payment_instructions: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # New destination channel; configured by an admin with /set listing_channel_id.
+    listing_channel_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -179,12 +184,16 @@ class Listing(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     chat_id: Mapped[int] = mapped_column(BigInteger)  # the group whose rules apply
-    # pending_payment -> pending_review -> published / rejected; cancelled, sold, expired
+    # pending_payment -> pending_review -> approved -> publishing -> published; other terminal states
     status: Mapped[str] = mapped_column(String(20), index=True)
     fields: Mapped[dict] = mapped_column(JSON)  # brand, model, ram, storage, price, condition, contact
     fingerprint: Mapped[str] = mapped_column(String(64), index=True)
     offer_date: Mapped[date] = mapped_column(Date)  # the day in the group's timezone
     reject_reason: Mapped[str | None] = mapped_column(Text)
+    review_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    channel_message_ids: Mapped[list[int] | None] = mapped_column(JSON)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    publication_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -194,6 +203,9 @@ class Listing(Base):
 
     photos: Mapped[list["ListingPhoto"]] = relationship(
         back_populates="listing", order_by="ListingPhoto.position", cascade="all, delete-orphan"
+    )
+    payments: Mapped[list["ListingPayment"]] = relationship(
+        back_populates="listing", order_by="ListingPayment.id", cascade="all, delete-orphan"
     )
 
 
@@ -209,3 +221,25 @@ class ListingPhoto(Base):
     file_id: Mapped[str] = mapped_column(String(256))
 
     listing: Mapped["Listing"] = relationship(back_populates="photos")
+
+
+class ListingPayment(Base):
+    """One submitted receipt per attempt; previous rejected receipts remain auditable."""
+
+    __tablename__ = "listing_payments"
+    __table_args__ = (Index("ix_listing_payments_listing_status", "listing_id", "status"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"))
+    receipt_file_id: Mapped[str] = mapped_column(String(256))
+    note: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[int | None] = mapped_column(BigInteger)
+    submitted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    listing: Mapped["Listing"] = relationship(back_populates="payments")

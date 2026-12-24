@@ -5,6 +5,7 @@ from tests.helpers import NOON, VALID, run_scenario, tehran, with_price
 
 
 def fp(text: str) -> str:
+    """Return the normalized offer fingerprint for a text sample."""
     return offer_fingerprint(check_offer(text).fields)
 
 

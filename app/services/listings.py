@@ -19,16 +19,20 @@ from app.services.offer_store import count_accepted_offers, find_duplicate
 # ---- statuses ---------------------------------------------------------------------------------
 PENDING_PAYMENT = "pending_payment"
 PENDING_REVIEW = "pending_review"
+APPROVED = "approved"  # approved for publishing by step 12
+PUBLISHING = "publishing"
 PUBLISHED = "published"
 REJECTED = "rejected"
 CANCELLED = "cancelled"
 SOLD = "sold"
 EXPIRED = "expired"
 # listings that count towards the daily limit, the duplicate check and the open-listings cap
-ACTIVE = (PENDING_PAYMENT, PENDING_REVIEW, PUBLISHED, SOLD)
+ACTIVE = (PENDING_PAYMENT, PENDING_REVIEW, APPROVED, PUBLISHING, PUBLISHED, SOLD)
 STATUS_FA = {
     PENDING_PAYMENT: "⏳ در انتظار پرداخت",
     PENDING_REVIEW: "🔎 در انتظار بررسی مدیر",
+    APPROVED: "✅ تأیید شده؛ در انتظار انتشار",
+    PUBLISHING: "📣 در حال انتشار",
     PUBLISHED: "✅ منتشر شده",
     REJECTED: "❌ رد شده",
     CANCELLED: "🚫 لغو شده",

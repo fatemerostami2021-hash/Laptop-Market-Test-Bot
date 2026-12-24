@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.bot import keyboards as kb
-from app.bot.handlers import listing, menu
+from app.bot.handlers import listing, menu, payments as payment_handlers
 from app.db.base import Base
 from app.db.models import GroupSettings, Listing
 from app.services import listings as ls
@@ -95,6 +95,7 @@ def run(body, monkeypatch, when=NOON, profile=True, group=True, **settings):
         factory = async_sessionmaker(engine, expire_on_commit=False)
         async with factory() as s:
             if group:
+                settings.setdefault("listing_fee_toman", 250_000)
                 s.add(GroupSettings(chat_id=CHAT, **settings))
             if profile:
                 await profiles.save_profile(
@@ -156,7 +157,9 @@ def test_a_seller_can_submit_a_listing_with_photos(monkeypatch):
         assert buttons_of(chat.last_markup) == ["lb:ok", "lb:restart", "lb:cancel"]
 
         await listing.on_confirm(chat.callback("lb:ok"), chat.state)
-        assert "شماره #1" in chat.last and kb.BTN_NEW_LISTING in [b.text for r in chat.last_markup.keyboard for b in r]
+        assert "آگهی #1 ثبت شد" in chat.sent[-2][0]
+        assert "ارسال رسید" in chat.last and "pay:receipt:1" in buttons_of(chat.last_markup)
+        assert kb.BTN_NEW_LISTING in [b.text for row in chat.sent[-2][1].keyboard for b in row]
         async with factory() as s:
             row = await s.scalar(select(Listing))
             await s.refresh(row, ["photos"])
@@ -166,6 +169,30 @@ def test_a_seller_can_submit_a_listing_with_photos(monkeypatch):
         assert await chat.state.get_state() is None
 
     run(body, monkeypatch)
+
+
+def test_zero_fee_moves_listing_directly_to_private_review_queue(monkeypatch):
+    notified = []
+
+    async def fake_notify(bot, listing_id, session_factory):
+        notified.append(listing_id)
+        return 1
+
+    monkeypatch.setattr(payment_handlers, "notify_reviewers", fake_notify)
+
+    async def body(factory, clock):
+        chat = Chat()
+        await fill_form(chat)
+        await listing.on_photo(chat.photo("A"), chat.state)
+        await listing.on_photos_done(chat.text(kb.BTN_PHOTOS_DONE), chat.state)
+        await listing.on_confirm(chat.callback("lb:ok"), chat.state)
+        async with factory() as session:
+            row = await session.scalar(select(Listing))
+            assert row.status == "pending_review"
+        assert "هزینه درج صفر است" in chat.last
+        assert notified == [1]
+
+    run(body, monkeypatch, listing_fee_toman=0)
 
 
 # ---- refusing before the form ------------------------------------------------------------------------------
@@ -359,7 +386,7 @@ def test_my_listings_shows_status_and_lets_the_seller_cancel_unpaid_ones(monkeyp
 
         await listing.show_my_listings(chat.text("/mylistings"))
         assert "#1" in chat.last and "در انتظار پرداخت" in chat.last
-        assert buttons_of(chat.last_markup) == ["ml:cancel:1"]
+        assert buttons_of(chat.last_markup) == ["pay:receipt:1", "ml:cancel:1"]
 
         stranger = Chat(user_id=555)
         other = stranger.callback("ml:cancel:1")

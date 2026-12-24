@@ -28,6 +28,9 @@ HELP = (
     "/warnings @نام   اخطارهای یک کاربر (یا روی پیام او ریپلای کنید)\n"
     "/unmute @نام   برداشتن سکوت و پاک کردن اخطارهای فعال\n"
     "/user @نام   پروفایل و شماره تماس یک فروشنده (دسترسی ثبت می‌شود)\n"
+    "/payments   آگهی‌های منتظر بررسی پرداخت یا محتوا\n"
+    "/publish   تلاش دوباره برای انتشار آگهی‌های تأییدشده\n"
+    "/linkchannel   اتصال کانال با فوروارد کردن یک پست در خصوصی\n"
     "/report   گزارش امروز     /weekly   گزارش ۷ روز اخیر"
 )
 
@@ -70,14 +73,18 @@ async def on_set(message: Message, command: CommandObject):
     chat_id = await resolve_admin_chat(message, SessionLocal)
     if chat_id is None:
         return
-    parts = (command.args or "").split()
+    parts = (command.args or "").split(maxsplit=1)
     if len(parts) != 2:
-        await send_to_admin(message, "روش استفاده: /set نام مقدار\nمثال: /set max_offers_per_day 2\n\n"
+        await send_to_admin(message, "روش استفاده: /set نام مقدار\nمثال: /set max_offers_per_day 2\n"
+                            "برای متن چندکلمه‌ای، کل متن بعد از نام تنظیم ذخیره می‌شود.\n\n"
                             f"نام‌های مجاز: {cfg.format_names()}")
         return
     name, raw = parts[0].lower(), parts[1]
     if name not in cfg.EDITABLE:
         await send_to_admin(message, f"تنظیمی با نام {name} وجود ندارد.\nنام‌های مجاز: {cfg.format_names()}")
+        return
+    if name == "listing_payment_instructions" and message.chat.type != "private":
+        await send_to_admin(message, "برای جلوگیری از نمایش راهنمای پرداخت در گروه، این تنظیم را فقط در چت خصوصی ربات تغییر دهید.")
         return
     try:
         value = cfg.parse_value(name, raw)
