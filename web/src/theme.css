@@ -1,0 +1,14 @@
+/* Black and orange, with raised buttons that press down. */
+:root { --accent: #ff7a00; color-scheme: dark; line-height: 1.7; }
+body { background: #070605; color: #fff; }
+h1, h2, h3 { font-weight: 800; }
+.button, select, input { border-radius: 14px; background: #1d1815; color: #fff; border: 1px solid #3a2e25; }
+.button { box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 5px 0 #0d0a08, 0 12px 20px rgba(0,0,0,.6); transition: transform .12s, box-shadow .12s; }
+.button-primary, .range .button-primary, .nav-item.active { background: linear-gradient(#ffa14a, #ff7a00 55%, #e86400); color: #140800; font-weight: 800; border-color: #ffb066;
+  box-shadow: inset 0 2px 1px rgba(255,255,255,.55), 0 6px 0 #8a3b00, 0 14px 30px rgba(255,122,0,.45); }
+.button:hover { transform: translateY(-2px); }
+.button:active, .nav-item:active { transform: translateY(4px); box-shadow: 0 1px 0 #8a3b00; }
+.nav-item { border-radius: 14px; }
+.nav-item.active span { color: inherit; }
+.stat-card strong { color: #ffb066; }
+.brand-logo { flex: none; border-radius: 50%; box-shadow: 0 0 22px rgba(255,122,0,.55); }

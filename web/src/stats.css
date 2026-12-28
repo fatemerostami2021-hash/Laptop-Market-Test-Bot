@@ -1,0 +1,10 @@
+.range { display: flex; gap: 8px; margin-bottom: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat-card { padding: 18px; margin-bottom: 14px; }
+.stat-card strong { display: block; font-size: 1.6rem; margin-top: 8px; }
+.columns { display: flex; align-items: flex-end; gap: 3px; height: 160px; direction: ltr; }
+.columns i { flex: 1; min-height: 2px; background: #ff7a00; border-radius: 4px 4px 0 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.bar-row { display: grid; grid-template-columns: 110px 1fr 40px; gap: 10px; align-items: center; margin: 10px 0; }
+.bar-row div { height: 8px; background: rgba(128, 128, 128, .18); border-radius: 8px; }
+.bar-row i { display: block; height: 100%; background: #ff7a00; border-radius: 8px; }

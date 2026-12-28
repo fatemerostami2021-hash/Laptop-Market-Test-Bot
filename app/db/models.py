@@ -243,3 +243,16 @@ class ListingPayment(Base):
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     listing: Mapped["Listing"] = relationship(back_populates="payments")
+
+
+class ActivityEvent(Base):
+    """One step somebody took with the bot, shown live in the panel."""
+
+    __tablename__ = "activity_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(64), index=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger)
+    name: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True)

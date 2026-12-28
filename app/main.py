@@ -3,6 +3,7 @@ import contextlib
 import logging
 
 from aiogram import Bot, Dispatcher
+from app.services import activity
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -23,6 +24,8 @@ async def ping(message: Message):
 
 # order matters: the first router with a matching handler wins, and the offers router
 # matches every text message, so the command handlers must be registered before it
+dp.message.outer_middleware(activity.track)
+dp.callback_query.outer_middleware(activity.track)
 dp.include_router(reports.router)
 dp.include_router(admin_commands.router)
 dp.include_router(menu.router)

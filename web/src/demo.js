@@ -26,13 +26,44 @@ export const photoUrl = (id, i) => {
 };
 export const receiptUrl = (id, payment) => (DEMO ? art('DEMO RECEIPT', 120) : `/api/listings/${id}/receipts/${payment}`);
 
+const settings = {
+  enforce_rules: { label: 'حذف پیام‌های نامعتبر', value: false },
+  exempt_admins: { label: 'معافیت مدیران', value: true },
+  offer_start_hour: { label: 'ساعت شروع آفر', value: 10 },
+  offer_end_hour: { label: 'ساعت پایان آفر', value: 22 },
+  max_offers_per_day: { label: 'آفر در روز', value: 1 },
+  duplicate_window_days: { label: 'بازهٔ تکراری (روز)', value: 7 },
+  max_warnings: { label: 'اخطار تا سکوت', value: 3 },
+  mute_hours: { label: 'مدت سکوت (ساعت)', value: 24 },
+  listing_fee_toman: { label: 'هزینهٔ آگهی (تومان)', value: 250000 },
+  reports_enabled: { label: 'گزارش خودکار', value: true },
+  report_hour: { label: 'ساعت گزارش', value: 22 },
+};
+
 export async function demoRequest(path, options = {}) {
   const url = new URL(path, 'http://demo');
   const [, , name, id, action] = url.pathname.split('/');
-  if (name === 'session') return { authenticated: false, csrf_token: 'demo' };
+  if (name === 'session') return { authenticated: true, csrf_token: 'demo' };
   if (name === 'login') return { csrf_token: 'demo' };
   if (name === 'logout') return null;
   if (name === 'sellers') return { items: listings.map((r) => ({ id: r.id, username: r.seller_username, telegram_id: 100000000 + r.id, joined_at: r.created_at })) };
+  if (name === 'settings') { const b = JSON.parse(options.body); settings[b.name].value = typeof settings[b.name].value === 'boolean' ? b.value === 'on' : Number(b.value); return {}; }
+  if (name === 'overview') {
+    const kinds = ['/start', 'join', 'registered', 'listing', 'receipt', 'offer', 'warning', '/start'];
+    return { settings: structuredClone(settings), counts: { starters: 128, registered: 74, users: 142, listings: 39, offers: 211 },
+      daily: [18, 25, 21, 34, 29, 41, 37].map((count, i) => ({ date: new Date(Date.now() - (6 - i) * 864e5).toISOString().slice(0, 10), count })),
+      events: Array.from({ length: 24 }, (_, i) => ({ at: new Date(Date.now() - i * 47e4).toISOString(), kind: kinds[i % kinds.length], name: `demo_user_${30 - i}` })) };
+  }
+  if (name === 'stats') {
+    const days = Number(url.searchParams.get('days'));
+    const daily = Array.from({ length: days }, (_, i) => ({ date: new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10), listings: 1 + ((i * 7) % 5), offers: 3 + ((i * 11) % 9) }));
+    const sum = (key) => daily.reduce((total, d) => total + d[key], 0);
+    const n = sum('listings');
+    const sold = Math.round(n * 0.3);
+    return { totals: { listings: n, sold, sold_value: sold * 41500000, offers: sum('offers'), rejected_offers: Math.round(sum('offers') * 0.2) }, daily,
+      brands: [['Lenovo', 9], ['HP', 7], ['Dell', 5], ['Asus', 3], ['Apple', 2]].map(([b, k]) => [b, Math.ceil((k * days) / 7)]),
+      reasons: [['invalid', 5], ['duplicate', 3], ['limit', 2], ['outside_hours', 1]].map(([r, k]) => [r, Math.ceil((k * days) / 7)]) };
+  }
   if (name === 'dashboard') {
     const counts = {};
     listings.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });

@@ -4,6 +4,8 @@ import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from typing import Annotated
 
 import aiohttp
@@ -30,6 +32,9 @@ from app.config import (
 from app.db.models import Listing, ListingPayment, ListingPhoto, User
 from app.db.session import SessionLocal
 from app.services import payments, publishing
+from app.services.stats import build_stats
+from app.services import activity, admin_settings
+from app.db.models import GroupSettings
 
 log = logging.getLogger(__name__)
 _login_attempts: dict[str, tuple[float, int]] = {}
@@ -53,6 +58,11 @@ class RejectBody(BaseModel):
             raise ValueError("دلیل رد باید دست‌کم ۳ نویسه باشد.")
         return value
 
+
+
+class SettingChange(BaseModel):
+    name: str = Field(max_length=64)
+    value: str = Field(max_length=32)
 
 def _admin_id() -> int:
     try:
@@ -173,6 +183,44 @@ def create_app() -> FastAPI:
     async def logout(request: Request, user: dict = Depends(require_csrf)):
         request.session.clear()
         return {"ok": True}
+
+    async def group_id(session) -> int:
+        chat_id = await session.scalar(select(Listing.chat_id).order_by(Listing.id.desc()).limit(1))
+        chat_id = chat_id or await session.scalar(select(GroupSettings.chat_id).limit(1))
+        if chat_id is None:
+            raise HTTPException(status_code=404, detail="هنوز گروهی ثبت نشده است.")
+        return chat_id
+
+    @app.get("/api/overview")
+    async def overview(user: dict = Depends(require_user)):
+        async with SessionLocal() as session:
+            result = await activity.overview(session)
+            row = await session.get(GroupSettings, await group_id(session))
+            result["settings"] = {name: {"label": spec.label, "value": getattr(row, name)}
+                                  for name, spec in admin_settings.EDITABLE.items()
+                                  if row is not None and spec.kind != "text" and name != "listing_channel_id"}
+            return result
+
+    @app.post("/api/settings")
+    async def change_setting(body: SettingChange, request: Request, user: dict = Depends(require_csrf)):
+        spec = admin_settings.EDITABLE.get(body.name)
+        if spec is None or spec.kind == "text" or body.name == "listing_channel_id":
+            raise HTTPException(status_code=422, detail="این تنظیم از پنل قابل تغییر نیست.")
+        try:
+            value = admin_settings.parse_value(body.name, body.value)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from None
+        async with SessionLocal() as session:
+            chat_id = await group_id(session)
+            if not await is_admin_of(request.app.state.bot, chat_id, _admin_id()):
+                raise HTTPException(status_code=403, detail="دسترسی مدیر گروه لازم است.")
+            await admin_settings.apply_change(session, chat_id, _admin_id(), "panel", body.name, value)
+        return {"ok": True}
+
+    @app.get("/api/stats")
+    async def stats(days: Annotated[int, Query(ge=1, le=90)] = 7, user: dict = Depends(require_user)):
+        async with SessionLocal() as session:
+            return await build_stats(session, datetime.now(ZoneInfo("Asia/Tehran")).date(), days)
 
     @app.get("/api/dashboard")
     async def dashboard(user: dict = Depends(require_user)):

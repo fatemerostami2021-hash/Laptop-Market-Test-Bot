@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEMO, demoRequest, photoUrl, receiptUrl } from './demo';
+import Stats from './Stats';
+import Home from './Home';
 
 const STATUS = {
   pending_payment: ['در انتظار پرداخت', 'amber'],
@@ -130,33 +132,22 @@ function App() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><div className="brand-mark">L<span>.</span></div><div><b>بازار لپ‌تاپ</b><small>اتاق مدیریت</small></div></div>
+      <div className="brand"><img className="brand-logo" src="/logo.png" alt="" width="52" height="52" /><div><b>بازار لپ‌تاپ</b><small>اتاق مدیریت</small></div></div>
       <div className="side-label">مدیریت بازار</div>
       <nav>
         <button className={page === 'overview' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('overview')}><span className="nav-icon">▦</span>نمای کلی</button>
         <button className={page === 'listings' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('listings')}><span className="nav-icon">▤</span>آگهی‌ها{reviewCount > 0 && <em>{reviewCount.toLocaleString('fa-IR')}</em>}</button>
         <button className={page === 'sellers' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('sellers')}><span className="nav-icon">♙</span>فروشنده‌ها</button>
+        <button className={page === 'stats' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('stats')}><span className="nav-icon">◔</span>آمار</button>
       </nav>
       <div className="sidebar-footer"><div className="online-dot"/>سامانه فعال<span>نسخهٔ آزمایشی</span></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><div className="crumb">بازار لپ‌تاپ <span>/</span> {page === 'overview' ? 'نمای کلی' : page === 'listings' ? 'آگهی‌ها' : 'فروشنده‌ها'}</div><h1>{page === 'overview' ? 'سلام، مدیر' : page === 'listings' ? 'مدیریت آگهی‌ها' : 'فروشنده‌ها'}</h1></div><div className="top-actions"><span className="today-tag">محیط آزمایشی</span><button className="avatar" title="خروج از پنل" onClick={logout}>خ</button></div></header>
+      <header className="topbar"><div><div className="crumb">بازار لپ‌تاپ <span>/</span> {page === 'overview' ? 'نمای کلی' : page === 'listings' ? 'آگهی‌ها' : page === 'stats' ? 'آمار' : 'فروشنده‌ها'}</div><h1>{page === 'overview' ? 'سلام، مدیر' : page === 'listings' ? 'مدیریت آگهی‌ها' : page === 'stats' ? 'آمار و تحلیل' : 'فروشنده‌ها'}</h1></div><div className="top-actions"><span className="today-tag">محیط آزمایشی</span><button className="avatar" title="خروج از پنل" onClick={logout}>خ</button></div></header>
       {error && <div className="notice notice-error" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
       {toast && <div className="notice notice-ok" role="status">{toast}<button onClick={() => setToast('')}>×</button></div>}
 
-      {page === 'overview' && <section className="content">
-        <div className="welcome-strip"><div><span className="eyebrow">وضعیت امروز</span><h2>هر آگهی، یک تصمیم روشن.</h2><p>صف بررسی را ببین و نتیجه را مستقیم به فروشنده برسان.</p></div><div className="welcome-stamp"><span>پنل</span><b>LIVE</b></div></div>
-        <div className="metric-grid">
-          <Metric label="منتظر بررسی" value={reviewCount} icon="◷" tone="amber" onClick={() => { setStatus('pending_review'); setPage('listings'); }} />
-          <Metric label="آماده انتشار" value={counts.approved || 0} icon="↗" tone="blue" onClick={() => { setStatus('approved'); setPage('listings'); }} />
-          <Metric label="منتشرشده" value={counts.published || 0} icon="▣" tone="green" onClick={() => { setStatus('published'); setPage('listings'); }} />
-          <Metric label="فروخته‌شده" value={counts.sold || 0} icon="✓" tone="ink" onClick={() => { setStatus('sold'); setPage('listings'); }} />
-        </div>
-        <section className="panel latest-panel"><div className="section-head"><div><span className="eyebrow">تازه‌ترین تغییرها</span><h2>آخرین آگهی‌ها</h2></div><button className="text-button" onClick={() => { setStatus(''); setPage('listings'); }}>دیدن همه <span>←</span></button></div>
-          <div className="latest-list">{(dashboard?.latest || []).map((row) => <button className="latest-row" key={row.id} onClick={() => { setStatus(''); setPage('listings'); }}><div className="listing-id">#{String(row.id).padStart(3, '0')}</div><div className="latest-name"><b>{row.brand} {row.model}</b><small>{row.photo_count} عکس · {money(row.price)}</small></div><Status value={row.status} /><span className="row-arrow">←</span></button>)}</div>
-        </section>
-      </section>}
-
+      {page === 'overview' && <Home request={request} csrf={csrf} />}
       {page === 'listings' && <section className="content">
         <div className="list-toolbar"><div className="search-box"><span>⌕</span><input placeholder="جست‌وجو در برند یا مدل…" value={query} onChange={(e) => setQuery(e.target.value)} /></div><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="فیلتر وضعیت"><option value="">همهٔ وضعیت‌ها</option>{Object.entries(STATUS).map(([key, [label]]) => <option value={key} key={key}>{label}</option>)}</select><button className="button button-light" onClick={loadListings}>به‌روزرسانی</button></div>
         <section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">فهرست بازار</span><h2>آگهی‌ها <small>{listings.length.toLocaleString('fa-IR')}</small></h2></div><span className="result-note">برای دیدن عکس و بررسی، یک ردیف را باز کن.</span></div>
@@ -165,6 +156,7 @@ function App() {
       </section>}
 
       {page === 'sellers' && <section className="content"><section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">حساب‌های ثبت‌شده</span><h2>فروشنده‌ها <small>{sellers.length.toLocaleString('fa-IR')}</small></h2></div><span className="result-note">شمارهٔ تماس خصوصی در این فهرست نمایش داده نمی‌شود.</span></div><div className="table-scroll"><table><thead><tr><th>فروشنده</th><th>شناسهٔ تلگرام</th><th>عضویت</th></tr></thead><tbody>{sellers.map((seller) => <tr key={seller.id}><td><div className="seller-name"><span className="seller-avatar">ف</span><b>{seller.username ? `@${seller.username}` : `فروشنده ${seller.id}`}</b></div></td><td className="mono">{seller.telegram_id}</td><td>{seller.joined_at ? new Date(seller.joined_at).toLocaleDateString('fa-IR') : '—'}</td></tr>)}</tbody></table></div></section></section>}
+      {page === 'stats' && <Stats request={request} />}
     </main>
     {selected && <ListingModal listing={selected} onClose={() => setSelected(null)} onApprove={() => approve(selected)} onReject={() => reject(selected)} />}
   </div>;
