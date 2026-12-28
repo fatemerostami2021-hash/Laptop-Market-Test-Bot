@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DEMO, demoRequest, photoUrl, receiptUrl } from './demo';
 
 const STATUS = {
   pending_payment: ['در انتظار پرداخت', 'amber'],
@@ -15,6 +16,7 @@ const STATUS = {
 const money = (value) => `${Number(value || 0).toLocaleString('fa-IR')} تومان`;
 
 async function request(path, options = {}) {
+  if (DEMO) return demoRequest(path, options);
   const response = await fetch(path, { credentials: 'same-origin', ...options });
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.detail || 'درخواست انجام نشد.');
@@ -27,8 +29,8 @@ function Status({ value }) {
 }
 
 function Login({ onLogin }) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState(DEMO ? 'demo' : '');
+  const [password, setPassword] = useState(DEMO ? 'demo' : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(event) {
@@ -42,7 +44,7 @@ function Login({ onLogin }) {
     <form className="login-card" onSubmit={submit}>
       <div className="eyebrow">پنل مدیران · دسترسی محدود</div>
       <h1>بازار لپ‌تاپ</h1>
-      <p>برای بررسی آگهی‌ها وارد شوید.</p>
+      <p>{DEMO ? 'نسخهٔ نمایشی با دادهٔ ساختگی؛ فقط دکمهٔ ورود را بزنید.' : 'برای بررسی آگهی‌ها وارد شوید.'}</p>
       <label>نام کاربری<input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
       <label>گذرواژه<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
       {error && <div className="form-error" role="alert">{error}</div>}
@@ -158,7 +160,7 @@ function App() {
       {page === 'listings' && <section className="content">
         <div className="list-toolbar"><div className="search-box"><span>⌕</span><input placeholder="جست‌وجو در برند یا مدل…" value={query} onChange={(e) => setQuery(e.target.value)} /></div><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="فیلتر وضعیت"><option value="">همهٔ وضعیت‌ها</option>{Object.entries(STATUS).map(([key, [label]]) => <option value={key} key={key}>{label}</option>)}</select><button className="button button-light" onClick={loadListings}>به‌روزرسانی</button></div>
         <section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">فهرست بازار</span><h2>آگهی‌ها <small>{listings.length.toLocaleString('fa-IR')}</small></h2></div><span className="result-note">برای دیدن عکس و بررسی، یک ردیف را باز کن.</span></div>
-          {loading ? <div className="empty-state">در حال دریافت آگهی‌ها…</div> : listings.length === 0 ? <div className="empty-state"><b>آگهی‌ای پیدا نشد</b><span>فیلتر را عوض کن یا دوباره بارگذاری کن.</span></div> : <div className="table-scroll"><table><thead><tr><th>آگهی</th><th>قیمت</th><th>فروشنده</th><th>ثبت شده</th><th>وضعیت</th><th/></tr></thead><tbody>{listings.map((row) => <tr key={row.id} onClick={() => setSelected(row)}><td><div className="table-item"><div className="table-photo">{row.photo_count ? <img src={`/api/listings/${row.id}/photos/0`} /> : '▧'}</div><div><b>{row.fields.brand} {row.fields.model}</b><small>آگهی #{row.id} · {row.photo_count} عکس</small></div></div></td><td>{money(row.fields.price)}</td><td>{row.seller_username ? `@${row.seller_username}` : `شناسه ${row.seller_id ?? '—'}`}</td><td>{new Date(row.created_at).toLocaleDateString('fa-IR')}</td><td><Status value={row.status}/></td><td><button className="open-row" aria-label={`بازکردن آگهی ${row.id}`}>←</button></td></tr>)}</tbody></table></div>}
+          {loading ? <div className="empty-state">در حال دریافت آگهی‌ها…</div> : listings.length === 0 ? <div className="empty-state"><b>آگهی‌ای پیدا نشد</b><span>فیلتر را عوض کن یا دوباره بارگذاری کن.</span></div> : <div className="table-scroll"><table><thead><tr><th>آگهی</th><th>قیمت</th><th>فروشنده</th><th>ثبت شده</th><th>وضعیت</th><th/></tr></thead><tbody>{listings.map((row) => <tr key={row.id} onClick={() => setSelected(row)}><td><div className="table-item"><div className="table-photo">{row.photo_count ? <img alt="" src={photoUrl(row.id, 0)} /> : '▧'}</div><div><b>{row.fields.brand} {row.fields.model}</b><small>آگهی #{row.id} · {row.photo_count} عکس</small></div></div></td><td>{money(row.fields.price)}</td><td>{row.seller_username ? `@${row.seller_username}` : `شناسه ${row.seller_id ?? '—'}`}</td><td>{new Date(row.created_at).toLocaleDateString('fa-IR')}</td><td><Status value={row.status}/></td><td><button className="open-row" aria-label={`بازکردن آگهی ${row.id}`}>←</button></td></tr>)}</tbody></table></div>}
         </section>
       </section>}
 
@@ -182,11 +184,11 @@ function ListingModal({ listing, onClose, onApprove, onReject }) {
   }, [onClose]);
   return <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}><section className="detail-modal" role="dialog" aria-modal="true" aria-label={`جزئیات آگهی ${listing.id}`}>
     <header className="modal-head"><div><span className="eyebrow">پروندهٔ آگهی</span><h2>آگهی #{listing.id}</h2></div><button className="close-button" onClick={onClose} aria-label="بستن">×</button></header>
-    <div className="modal-scroll"><div className="detail-photo">{listing.photo_count > 0 && <img src={`/api/listings/${listing.id}/photos/${photo}`} />}{listing.photo_count > 1 && <div className="photo-nav">{Array.from({ length: listing.photo_count }, (_, i) => <button className={photo === i ? 'selected' : ''} key={i} onClick={() => setPhoto(i)}>{(i + 1).toLocaleString('fa-IR')}</button>)}</div>}</div>
+    <div className="modal-scroll"><div className="detail-photo">{listing.photo_count > 0 && <img alt="عکس آگهی" src={photoUrl(listing.id, photo)} />}{listing.photo_count > 1 && <div className="photo-nav">{Array.from({ length: listing.photo_count }, (_, i) => <button className={photo === i ? 'selected' : ''} key={i} onClick={() => setPhoto(i)}>{(i + 1).toLocaleString('fa-IR')}</button>)}</div>}</div>
       <div className="detail-status"><Status value={listing.status}/><span>ثبت {new Date(listing.created_at).toLocaleString('fa-IR')}</span></div>
       <h3>{fields.brand} {fields.model}</h3><div className="spec-grid"><Spec label="رم" value={fields.ram}/><Spec label="حافظه" value={fields.storage}/><Spec label="وضعیت" value={fields.condition}/><Spec label="قیمت" value={money(fields.price)}/><Spec label="تماس عمومی آگهی" value={fields.contact}/><Spec label="فروشنده" value={listing.seller_username ? `@${listing.seller_username}` : `شناسه ${listing.seller_id ?? '—'}`}/></div>
       {listing.reject_reason && <div className="reject-note">دلیل رد قبلی: {listing.reject_reason}</div>}
-      {listing.has_receipt && listing.pending_payment_id && <div className="receipt-box"><div><b>رسید پرداخت</b><small>فقط برای بررسی مدیران</small></div><img src={`/api/listings/${listing.id}/receipts/${listing.pending_payment_id}`} alt="رسید پرداخت" /></div>}
+      {listing.has_receipt && listing.pending_payment_id && <div className="receipt-box"><div><b>رسید پرداخت</b><small>فقط برای بررسی مدیران</small></div><img src={receiptUrl(listing.id, listing.pending_payment_id)} alt="رسید پرداخت" /></div>}
     </div>
     {reviewable && <footer className="modal-actions"><button className="button button-danger" onClick={onReject}>رد با دلیل</button><button className="button button-primary" onClick={onApprove}>تأیید و انتشار <span>↗</span></button></footer>}
   </section></div>;
