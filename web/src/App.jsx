@@ -19,7 +19,7 @@ const money = (value) => `${Number(value || 0).toLocaleString('fa-IR')} توما
 
 async function request(path, options = {}) {
   if (DEMO) return demoRequest(path, options);
-  const response = await fetch(path, { credentials: 'same-origin', ...options });
+  const response = await fetch(path, { credentials: 'same-origin', ...options, headers: { 'ngrok-skip-browser-warning': '1', ...options.headers } });
   const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.detail || 'درخواست انجام نشد.');
   return data;

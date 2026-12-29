@@ -27,12 +27,28 @@ function Donut({ events }) {
   </div></div>;
 }
 
+// Greets the admin once each time the app is opened.
+function Welcome({ counts }) {
+  const [open, setOpen] = useState(() => { try { return !sessionStorage.getItem('welcomed'); } catch { return true; } });
+  const ref = useRef(null);
+  useEffect(() => { if (open && ref.current && !ref.current.open) ref.current.showModal(); }, [open]);
+  if (!open) return null;
+  const close = () => { try { sessionStorage.setItem('welcomed', '1'); } catch { /* private mode */ } setOpen(false); };
+  return <dialog className="welcome" ref={ref} onClose={close} aria-labelledby="welcome-title">
+    <img src="/logo.png" alt="" width="84" height="84" />
+    <h2 id="welcome-title">خوش آمدید</h2>
+    <p>{fa(counts.starters)} استارت · {fa(counts.registered)} ثبت‌نام · {fa(counts.listings)} آگهی</p>
+    <button type="button" className="button button-primary" onClick={close}>ورود به پنل</button>
+    <a href={BOT_URL} target="_blank" rel="noopener noreferrer">باز کردن ربات</a>
+  </dialog>;
+}
+
 export default function Home({ request, csrf }) {
   const [data, setData] = useState(null);
   const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(() => request('/api/overview').then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message)), [request]);
-  useEffect(() => { load(); const timer = setInterval(load, 10000); return () => clearInterval(timer); }, [load]);
+  useEffect(() => { load(); const timer = setInterval(() => document.hidden || load(), 20000); return () => clearInterval(timer); }, [load]);
 
   async function save(name, value) {
     if (name === 'enforce_rules' && value === 'on' && !window.confirm('پیام‌های نامعتبر واقعاً حذف شوند؟')) return;
@@ -65,21 +81,18 @@ export default function Home({ request, csrf }) {
   const funnel = [['استارت', c.starters], ['ثبت‌نام', c.registered], ['آگهی', c.listings]];
   const top = Math.max(1, ...funnel.map(([, n]) => n));
   return <section className="content home" ref={root}>
+    <Welcome counts={c} />
     {error && <div className="notice notice-error" role="alert">{error}</div>}
-    <div className="card hero"><div><h2>ربات بازار لپ‌تاپ را امتحان کنید</h2>
-      <ol>{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
-      <a className="button button-primary" href={BOT_URL} target="_blank" rel="noopener noreferrer">باز کردن ربات در تلگرام</a>
-      {DEMO && <p>اعداد این صفحه نمونه‌اند و فعالیت شما در این دمو نمایش داده نمی‌شود.</p>}</div>
-      <div className="globe" ref={globe} aria-hidden="true" /></div>
+    <nav className="tiles" aria-label="آمار سریع">{[['استارت', c.starters, '/start'], ['ثبت‌نام', c.registered, 'registered'], ['کاربران', c.users, ''], ['آگهی', c.listings, 'listing']].map(([l, v, k]) =>
+      <button type="button" key={l} aria-pressed={filter === k} onClick={() => { setFilter(k); document.getElementById('feed').scrollIntoView({ behavior: 'smooth' }); }}><b>{fa(v)}</b><span>{l}</span></button>)}</nav>
     <div className="home-top">
-      <div className="tiles">{[['استارت‌کرده‌ها', c.starters], ['ثبت‌نام‌شده‌ها', c.registered], ['کاربران', c.users], ['آگهی‌ها', c.listings]].map(([l, v]) => <div className="card" key={l}><span>{l}</span><strong>{fa(v)}</strong></div>)}</div>
       <div className="card"><h2>فعالیت ۷ روز اخیر</h2><div className="chart">{data.daily.map((d) => <div key={d.date}><b>{fa(d.count)}</b><i style={{ height: `${(d.count / max) * 120}px` }} /><small>{new Date(d.date).toLocaleDateString('fa-IR', { weekday: 'short' })}</small></div>)}</div></div>
     </div>
     <div className="home-top">
       <div className="card"><h2>مسیر کاربر</h2><div className="stairs">{funnel.map(([l, n]) => <div key={l}><b>{fa(n)}</b><i style={{ height: `${(n / top) * 160}px` }} /><span>{l}</span></div>)}</div></div>
       <Donut events={data.events} />
     </div>
-    <div className="card"><div className="head"><h2>فعالیت زندهٔ ربات</h2>
+    <div className="card" id="feed"><div className="head"><h2>فعالیت زندهٔ ربات</h2>
       <select aria-label="نوع فعالیت" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">همه</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
       <div className="scroll"><table><thead><tr><th>رویداد</th><th>کاربر</th><th>زمان</th></tr></thead><tbody>
         {events.map((e, i) => <tr key={i}><td>{KINDS[e.kind] || (e.kind.startsWith('button:') ? `دکمه: ${e.kind.slice(7)}` : e.kind)}</td><td dir="ltr">{e.name || '—'}</td><td>{new Date(e.at).toLocaleString('fa-IR')}</td></tr>)}
@@ -91,5 +104,10 @@ export default function Home({ request, csrf }) {
         ? <label key={k}><span>{data.settings[k].label}</span><button type="button" role="switch" aria-checked={data.settings[k].value} className="switch" onClick={() => save(k, data.settings[k].value ? 'off' : 'on')} /></label>
         : <label key={k}><span>{data.settings[k].label}</span><input key={data.settings[k].value} type="number" defaultValue={data.settings[k].value} onBlur={(e) => e.target.value !== String(data.settings[k].value) && save(k, e.target.value)} /></label>))}
     </div>)}</div>
+    <div className="card hero"><div><h2>ربات بازار لپ‌تاپ را امتحان کنید</h2>
+      <ol>{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
+      <a className="button button-primary" href={BOT_URL} target="_blank" rel="noopener noreferrer">باز کردن ربات در تلگرام</a>
+      {DEMO && <p>این صفحه زنده است. نام‌ها پنهان می‌شوند. <a href="/?admin">ورود مدیر</a></p>}</div>
+      <div className="globe" ref={globe} aria-hidden="true" /></div>
   </section>;
 }

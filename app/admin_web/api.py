@@ -4,15 +4,17 @@ import logging
 import secrets
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from typing import Annotated
 
 import aiohttp
 from aiogram import Bot
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Response, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
@@ -33,6 +35,7 @@ from app.db.models import Listing, ListingPayment, ListingPhoto, User
 from app.db.session import SessionLocal
 from app.services import payments, publishing
 from app.services.stats import build_stats
+from app.services.public import public_view
 from app.services import activity, admin_settings
 from app.db.models import GroupSettings
 
@@ -217,6 +220,13 @@ def create_app() -> FastAPI:
             await admin_settings.apply_change(session, chat_id, _admin_id(), "panel", body.name, value)
         return {"ok": True}
 
+    @app.get("/api/public")
+    async def public(response: Response, days: Annotated[int, Query(ge=1, le=90)] = 7):
+        # No sign-in: public_view returns only masked, read-only data. Vercel caches it for 15 s.
+        response.headers["Vercel-CDN-Cache-Control"] = "max-age=15"
+        async with SessionLocal() as session:
+            return await public_view(session, datetime.now(ZoneInfo("Asia/Tehran")).date(), days)
+
     @app.get("/api/stats")
     async def stats(days: Annotated[int, Query(ge=1, le=90)] = 7, user: dict = Depends(require_user)):
         async with SessionLocal() as session:
@@ -371,6 +381,10 @@ def create_app() -> FastAPI:
             {"id": row.id, "telegram_id": row.telegram_id, "username": row.username,
              "joined_at": row.created_at} for row in rows
         ]}
+
+    web = Path(__file__).resolve().parents[2] / "web" / "dist"
+    if web.is_dir():  # in the Docker image; in development Vite serves the pages
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
 
     return app
 

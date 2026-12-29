@@ -31,8 +31,21 @@ services:
   panel:
     <<: *app
     command: uvicorn app.admin_web.api:app --host 0.0.0.0 --port 8000
-    ports: [ "127.0.0.1:8010:8000" ]   # reachable only through an SSH tunnel
+    ports: [ "127.0.0.1:8010:8000" ]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://laptopbot:${DB_PASSWORD}@db:5432/laptopbot
+      PANEL_ALLOWED_HOSTS: localhost,127.0.0.1,${NGROK_DOMAIN:-localhost}
+      PANEL_COOKIE_SECURE: ${PANEL_COOKIE_SECURE:-false}
     depends_on: [ bot ]
+
+  ngrok:   # public https address for the panel; started only once a domain is set
+    image: ngrok/ngrok:3
+    profiles: [ public ]
+    command: http --url=https://${NGROK_DOMAIN:-unset} panel:8000
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    restart: unless-stopped
+    depends_on: [ panel ]
 
 volumes:
   pgdata:

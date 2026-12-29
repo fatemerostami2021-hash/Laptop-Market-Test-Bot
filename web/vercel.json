@@ -27,5 +27,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://lugged-stimulus-chirping.ngrok-free.dev/api/:path*"
+    }
   ]
 }

@@ -4,3 +4,8 @@
 !alembic/**
 !app/**
 **/__pycache__
+!web/**
+web/node_modules
+web/dist
+web/.vercel
+web/.env*

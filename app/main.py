@@ -4,6 +4,7 @@ import logging
 
 from aiogram import Bot, Dispatcher
 from app.services import activity
+from app.services.notify import notify_loop
 from aiogram.filters import Command
 from aiogram.types import Message
 
@@ -43,10 +44,11 @@ async def main():
         logging.exception("could not register the command menu; the bot still works")
     scheduler = asyncio.create_task(report_loop(bot, SessionLocal))
     payment_reminders = asyncio.create_task(payments.payment_reminder_loop(bot, SessionLocal))
+    notices = asyncio.create_task(notify_loop(bot, SessionLocal))
     try:
         await dp.start_polling(bot)
     finally:
-        for task in (scheduler, payment_reminders):
+        for task in (scheduler, payment_reminders, notices):
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
