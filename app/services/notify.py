@@ -1,11 +1,13 @@
 """Tells the admin on Telegram, within seconds, what people are doing with the bot.
 
 NOTIFY in .env: all (default), important (no /start messages) or off.
+NOTIFY_BOT_TOKEN: send the notices through a second bot instead of this one.
 """
 import asyncio
 import logging
 import os
 
+from aiogram import Bot
 from sqlalchemy import func, select
 
 from app.db.models import ActivityEvent, Listing, Profile
@@ -49,6 +51,12 @@ async def notify_loop(bot, session_factory):
     admin = os.getenv("PANEL_ADMIN_TELEGRAM_ID", "")
     if level == "off" or not admin.isdigit():
         return
+    token = os.getenv("NOTIFY_BOT_TOKEN", "")
+    if token:
+        try:
+            bot = Bot(token)  # only sends, so whatever else uses that bot keeps working
+        except Exception:
+            log.warning("NOTIFY_BOT_TOKEN is not a valid token; using the main bot")
     seen = None
     while True:
         try:
