@@ -38,7 +38,10 @@ function Welcome({ counts }) {
     <img src="/logo.png" alt="" width="84" height="84" />
     <h2 id="welcome-title">خوش آمدید</h2>
     <p>{fa(counts.starters)} استارت · {fa(counts.registered)} ثبت‌نام · {fa(counts.listings)} آگهی</p>
-    <button type="button" className="button button-primary" onClick={close}>ورود به پنل</button>
+    {DEMO ? <>
+      <a className="button button-primary" href="/?admin">ادمین</a>
+      <button type="button" className="button" onClick={close}>مهمان</button>
+    </> : <button type="button" className="button button-primary" onClick={close}>ورود به پنل</button>}
     <a href={BOT_URL} target="_blank" rel="noopener noreferrer">باز کردن ربات</a>
   </dialog>;
 }

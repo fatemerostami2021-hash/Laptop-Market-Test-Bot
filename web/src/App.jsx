@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DEMO, demoRequest, photoUrl, receiptUrl, Photo } from './demo';
+import { DEMO, demoRequest, photoUrl, receiptUrl, Photo, PUBLIC_SITE } from './demo';
 import Stats from './Stats';
 import Home from './Home';
 
@@ -51,6 +51,7 @@ function Login({ onLogin }) {
       <label>گذرواژه<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
       {error && <div className="form-error" role="alert">{error}</div>}
       <button className="button button-primary login-submit" disabled={busy}>{busy ? 'در حال ورود…' : 'ورود به پنل'}<span>←</span></button>
+      {PUBLIC_SITE && <a className="button guest-link" href="/">ورود به عنوان مهمان</a>}
       <small>نشست پنل پس از ۸ ساعت پایان می‌یابد.</small>
     </form>
   </main>;
@@ -180,7 +181,7 @@ function ListingModal({ listing, onClose, onApprove, onReject }) {
       <div className="detail-status"><Status value={listing.status}/><span>ثبت {new Date(listing.created_at).toLocaleString('fa-IR')}</span></div>
       <h3>{fields.brand} {fields.model}</h3><div className="spec-grid"><Spec label="رم" value={fields.ram}/><Spec label="حافظه" value={fields.storage}/><Spec label="وضعیت" value={fields.condition}/><Spec label="قیمت" value={money(fields.price)}/><Spec label="تماس عمومی آگهی" value={fields.contact}/><Spec label="فروشنده" value={listing.seller_username ? `@${listing.seller_username}` : `شناسه ${listing.seller_id ?? '—'}`}/></div>
       {listing.reject_reason && <div className="reject-note">دلیل رد قبلی: {listing.reject_reason}</div>}
-      {listing.has_receipt && listing.pending_payment_id && <div className="receipt-box"><div><b>رسید پرداخت</b><small>فقط برای بررسی مدیران</small></div><img src={receiptUrl(listing.id, listing.pending_payment_id)} alt="رسید پرداخت" /></div>}
+      {listing.has_receipt && listing.pending_payment_id && <div className="receipt-box"><div><b>رسید پرداخت</b><small>فقط برای بررسی مدیران</small></div><Photo src={receiptUrl(listing.id, listing.pending_payment_id)} alt="رسید پرداخت" /></div>}
     </div>
     {reviewable && !DEMO && <footer className="modal-actions"><button className="button button-danger" onClick={onReject}>رد با دلیل</button><button className="button button-primary" onClick={onApprove}>تأیید و انتشار <span>↗</span></button></footer>}
   </section></div>;

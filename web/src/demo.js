@@ -1,5 +1,6 @@
 import { createElement, useEffect, useState } from 'react';
 // Public view (the Vercel address): live, read-only, masked data. Add ?admin to the address to sign in.
+export const PUBLIC_SITE = import.meta.env.VITE_DEMO === 'true';
 export const DEMO = import.meta.env.VITE_DEMO === 'true' && !new URLSearchParams(window.location.search).has('admin');
 
 const picture = 'data:image/svg+xml,' + encodeURIComponent(
@@ -12,13 +13,18 @@ export const receiptUrl = (id, payment) => (DEMO ? picture : `/api/listings/${id
 export function Photo({ src, alt = '' }) {
   const [shown, setShown] = useState(picture);
   useEffect(() => {
-    let url; let live = true;
+    let live = true;
     setShown(picture);
     fetch(src, { credentials: 'same-origin', headers: { 'ngrok-skip-browser-warning': '1' } })
-      .then((r) => (r.ok && r.headers.get('content-type')?.startsWith('image/') ? r.blob() : null))
-      .then((blob) => { if (blob && live) { url = URL.createObjectURL(blob); setShown(url); } })
+      .then((r) => (r.ok && !/html|json/.test(r.headers.get('content-type') || '') ? r.blob() : null))
+      .then((blob) => {
+        if (!blob) return;
+        const reader = new FileReader();
+        reader.onload = () => { if (live) setShown(reader.result); };
+        reader.readAsDataURL(new Blob([blob], { type: 'image/jpeg' }));
+      })
       .catch(() => {});
-    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+    return () => { live = false; };
   }, [src]);
   return createElement('img', { src: shown, alt });
 }

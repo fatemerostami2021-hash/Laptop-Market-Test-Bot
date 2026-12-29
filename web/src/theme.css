@@ -12,3 +12,6 @@ h1, h2, h3 { font-weight: 800; }
 .nav-item.active span { color: inherit; }
 .stat-card strong { color: #ffb066; }
 .brand-logo { flex: none; border-radius: 50%; box-shadow: 0 0 22px rgba(255,122,0,.55); }
+.welcome a.button, .guest-link { text-decoration: none; text-align: center; display: block; box-sizing: border-box; }
+.welcome a.button-primary { color: #140800; }
+.guest-link { padding: 10px; margin-top: 10px; }

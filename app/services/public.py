@@ -9,7 +9,7 @@ from app.services.activity import overview
 from app.services.stats import build_stats
 
 
-PUBLIC_PHOTOS = ("published", "sold")
+PUBLIC_PHOTOS = ("pending_payment", "pending_review", "approved", "published", "sold")
 
 
 def mask(name: str) -> str:
@@ -33,7 +33,7 @@ async def public_view(session, today: date, days: int) -> dict:
         {"id": r.id, "status": r.status, "created_at": r.created_at, "brand": clean(r.fields.get("brand")),
          "model": clean(r.fields.get("model")), "price": r.fields.get("price", 0),
          **{key: clean(r.fields.get(key)) for key in ("ram", "storage", "condition")},
-         # photos only once a listing has been approved and published
+         # rejected and cancelled listings show no photos
          "photo_count": photos.get(r.id, 0) if r.status in PUBLIC_PHOTOS else 0} for r in rows]
     result["stats"] = await build_stats(session, today, days)
     result["stats"]["brands"] = [(clean(brand), n) for brand, n in result["stats"]["brands"]]
