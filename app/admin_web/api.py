@@ -35,7 +35,7 @@ from app.db.models import Listing, ListingPayment, ListingPhoto, User
 from app.db.session import SessionLocal
 from app.services import payments, publishing
 from app.services.stats import build_stats
-from app.services.public import public_view
+from app.services.public import PUBLIC_PHOTOS, public_view
 from app.services import activity, admin_settings
 from app.db.models import GroupSettings
 
@@ -226,6 +226,17 @@ def create_app() -> FastAPI:
         response.headers["Vercel-CDN-Cache-Control"] = "max-age=15"
         async with SessionLocal() as session:
             return await public_view(session, datetime.now(ZoneInfo("Asia/Tehran")).date(), days)
+
+    @app.get("/api/public/photos/{listing_id}/{position}")
+    async def public_photo(listing_id: int, position: int, request: Request):
+        async with SessionLocal() as session:
+            file_id = await session.scalar(
+                select(ListingPhoto.file_id).join(Listing, Listing.id == ListingPhoto.listing_id).where(
+                    Listing.id == listing_id, Listing.status.in_(PUBLIC_PHOTOS),
+                    ListingPhoto.position == position))
+        if file_id is None:
+            raise HTTPException(status_code=404, detail="عکس پیدا نشد.")
+        return await telegram_file(file_id, request.app.state.bot)
 
     @app.get("/api/stats")
     async def stats(days: Annotated[int, Query(ge=1, le=90)] = 7, user: dict = Depends(require_user)):
