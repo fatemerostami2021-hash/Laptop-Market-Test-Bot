@@ -15,3 +15,14 @@ h1, h2, h3 { font-weight: 800; }
 .welcome a.button, .guest-link { text-decoration: none; text-align: center; display: block; box-sizing: border-box; }
 .welcome a.button-primary { color: #140800; }
 .guest-link { padding: 10px; margin-top: 10px; }
+.avatar-logo { padding: 0; overflow: hidden; background: none; border: 0; }
+.avatar-logo img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.lang-switch { position: fixed; z-index: 30; left: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); padding: 8px 14px; }
+html[dir="ltr"] .app-shell, html[dir="ltr"] .app-shell *:not(input), html[dir="ltr"] .welcome { direction: ltr; }
+html[dir="ltr"] th, html[dir="ltr"] td { text-align: left; }
+.seller { max-width: 640px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+.seller header { display: flex; align-items: center; gap: 12px; } .seller header div { flex: 1; } .seller h1 { margin: 0; font-size: 1.3rem; } .seller header img { border-radius: 50%; }
+.seller-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; } .seller-stats .card { padding: 12px 4px; } .seller-stats span { font-size: 12px; }
+.seller-row { display: flex; gap: 12px; align-items: center; } .seller-row img { width: 84px; height: 84px; object-fit: cover; border-radius: 14px; }
+.seller-row div { display: grid; } .seller-row em { color: #ffb066; font-style: normal; }
+.seller > a { text-align: center; text-decoration: none; padding: 12px; color: #140800; }

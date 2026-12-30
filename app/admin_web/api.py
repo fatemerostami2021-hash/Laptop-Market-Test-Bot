@@ -35,6 +35,7 @@ from app.db.models import Listing, ListingPayment, ListingPhoto, User
 from app.db.session import SessionLocal
 from app.services import payments, publishing
 from app.services.stats import build_stats
+from app.services.seller import read_token, seller_view
 from app.services.public import PUBLIC_PHOTOS, public_view
 from app.services import activity, admin_settings
 from app.db.models import GroupSettings
@@ -237,6 +238,15 @@ def create_app() -> FastAPI:
         if file_id is None:
             raise HTTPException(status_code=404, detail="عکس پیدا نشد.")
         return await telegram_file(file_id, request.app.state.bot)
+
+    @app.get("/api/seller")
+    async def seller_page(request: Request):
+        telegram_id = read_token(request.headers.get("x-seller-token", ""))
+        async with SessionLocal() as session:
+            view = await seller_view(session, telegram_id) if telegram_id else None
+        if view is None:
+            raise HTTPException(status_code=401, detail="لینک نامعتبر است.")
+        return view
 
     @app.get("/api/stats")
     async def stats(days: Annotated[int, Query(ge=1, le=90)] = 7, user: dict = Depends(require_user)):

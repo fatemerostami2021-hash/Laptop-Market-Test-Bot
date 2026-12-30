@@ -4,6 +4,7 @@ import logging
 
 from aiogram import Bot, Dispatcher
 from app.services import activity
+from app.bot.handlers import seller
 from app.services.notify import notify_loop
 from aiogram.filters import Command
 from aiogram.types import Message
@@ -30,6 +31,7 @@ dp.callback_query.outer_middleware(activity.track)
 dp.include_router(reports.router)
 dp.include_router(admin_commands.router)
 dp.include_router(menu.router)
+dp.include_router(seller.router)
 dp.include_router(profile.router)
 dp.include_router(listing.router)
 dp.include_router(payments.router)

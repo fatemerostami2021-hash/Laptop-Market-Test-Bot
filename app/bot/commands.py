@@ -26,6 +26,7 @@ USER_COMMANDS = [
     BotCommand(command="newlisting", description="ثبت آگهی جدید"),
     BotCommand(command="mylistings", description="آگهی‌های من"),
     BotCommand(command="profile", description="پروفایل من"),
+    BotCommand(command="mypanel", description="پنل وب من"),
     BotCommand(command="register", description="ثبت‌نام یا ویرایش اطلاعات"),
     BotCommand(command="deleteprofile", description="پاک کردن اطلاعات من"),
     BotCommand(command="help", description="راهنما"),

@@ -65,7 +65,7 @@ def test_sellers_get_only_seller_commands_and_admins_get_both():
     seller = {c.command for c in commands.USER_COMMANDS}
     admin_only = {c.command for c in commands.ADMIN_COMMANDS}
     assert seller == {
-        "start", "newlisting", "mylistings", "profile", "register", "deleteprofile", "help", "cancel",
+        "start", "newlisting", "mylistings", "profile", "mypanel", "register", "deleteprofile", "help", "cancel",
     }
     assert {"settings", "set", "history", "warnings", "unmute", "user", "payments", "publish", "linkchannel", "report", "weekly", "help"} == admin_only
     private_admin = {c.command for c in commands.ADMIN_PRIVATE_COMMANDS}
