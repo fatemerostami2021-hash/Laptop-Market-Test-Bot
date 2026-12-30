@@ -12,6 +12,7 @@ BTN_MY_LISTINGS = "📋 آگهی‌های من"
 BTN_PROFILE = "👤 پروفایل من"
 BTN_REGISTER = "📝 ثبت‌نام / ویرایش"
 BTN_HELP = "ℹ️ راهنما"
+BTN_PANEL = "🗂 پنل من"
 BTN_SETTINGS = "⚙️ تنظیمات گروه"
 BTN_REPORT = "📊 گزارش امروز"
 BTN_CANCEL = "❌ انصراف"
@@ -21,7 +22,7 @@ BTN_PHOTOS_DONE = "✅ تمام شد، ادامه"
 BTN_PHOTOS_RESET = "🗑 حذف عکس‌ها"
 
 MENU_LABELS = {
-    BTN_NEW_LISTING, BTN_MY_LISTINGS, BTN_PROFILE, BTN_REGISTER, BTN_HELP, BTN_SETTINGS, BTN_REPORT, BTN_CANCEL,
+    BTN_NEW_LISTING, BTN_MY_LISTINGS, BTN_PROFILE, BTN_REGISTER, BTN_HELP, BTN_SETTINGS, BTN_REPORT, BTN_CANCEL, BTN_PANEL,
 }
 
 
@@ -35,7 +36,7 @@ def main_menu(is_admin: bool = False) -> ReplyKeyboardMarkup:
     rows = [
         [KeyboardButton(text=BTN_NEW_LISTING), KeyboardButton(text=BTN_MY_LISTINGS)],
         [KeyboardButton(text=BTN_PROFILE), KeyboardButton(text=BTN_REGISTER)],
-        [KeyboardButton(text=BTN_HELP)],
+        [KeyboardButton(text=BTN_PANEL), KeyboardButton(text=BTN_HELP)],
     ]
     if is_admin:
         rows.append([KeyboardButton(text=BTN_SETTINGS), KeyboardButton(text=BTN_REPORT)])

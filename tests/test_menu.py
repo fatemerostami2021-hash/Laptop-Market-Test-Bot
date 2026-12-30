@@ -106,7 +106,7 @@ def test_the_main_menu_is_persistent_and_only_admins_get_the_extra_row():
     seller, admin = kb.main_menu(False), kb.main_menu(True)
     assert seller.is_persistent and seller.resize_keyboard
     assert labels(seller) == [
-        kb.BTN_NEW_LISTING, kb.BTN_MY_LISTINGS, kb.BTN_PROFILE, kb.BTN_REGISTER, kb.BTN_HELP,
+        kb.BTN_NEW_LISTING, kb.BTN_MY_LISTINGS, kb.BTN_PROFILE, kb.BTN_REGISTER, kb.BTN_PANEL, kb.BTN_HELP,
     ]
     assert kb.BTN_SETTINGS in labels(admin) and kb.BTN_REPORT in labels(admin)
 
