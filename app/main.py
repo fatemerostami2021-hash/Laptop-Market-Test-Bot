@@ -28,10 +28,10 @@ async def ping(message: Message):
 # matches every text message, so the command handlers must be registered before it
 dp.message.outer_middleware(activity.track)
 dp.callback_query.outer_middleware(activity.track)
+dp.include_router(seller.router)
 dp.include_router(reports.router)
 dp.include_router(admin_commands.router)
 dp.include_router(menu.router)
-dp.include_router(seller.router)
 dp.include_router(profile.router)
 dp.include_router(listing.router)
 dp.include_router(payments.router)

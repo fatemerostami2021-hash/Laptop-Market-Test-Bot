@@ -22,15 +22,6 @@ function translate(node) {
 
 export function startLanguage() {
   if (window.location.hash.startsWith('#seller=')) return;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'button lang-switch';
-  button.textContent = lang === 'fa' ? 'EN' : 'فا';
-  button.onclick = () => {
-    try { localStorage.setItem('lang', lang === 'fa' ? 'en' : 'fa'); } catch { return; }
-    window.location.reload();
-  };
-  document.body.appendChild(button);
   if (lang !== 'en') return;
   document.documentElement.lang = 'en';
   document.documentElement.dir = 'ltr';

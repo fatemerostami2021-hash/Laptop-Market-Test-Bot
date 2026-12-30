@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import './home.css';
 import { DEMO } from './demo';
+import Prefs from './Prefs';
 
 const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
 const KINDS = { '/start': 'استارت ربات', join: 'عضو جدید گروه', leave: 'خروج از گروه', registered: 'ثبت‌نام کامل', listing: 'ثبت آگهی', receipt: 'ارسال رسید', offer: 'آفر در گروه', warning: 'اخطار' };
@@ -35,11 +36,13 @@ function Welcome({ counts }) {
   if (!open) return null;
   const close = () => { try { sessionStorage.setItem('welcomed', '1'); } catch { /* private mode */ } setOpen(false); };
   return <dialog className="welcome" ref={ref} onClose={close} aria-labelledby="welcome-title">
+    <Prefs />
     <img src="/logo.png" alt="" width="84" height="84" />
     <h2 id="welcome-title">خوش آمدید</h2>
     <p>{fa(counts.starters)} استارت · {fa(counts.registered)} ثبت‌نام · {fa(counts.listings)} آگهی</p>
     {DEMO ? <>
       <a className="button button-primary" href="/?admin">ادمین</a>
+      <a className="button" href={`${BOT_URL}?start=panel`} target="_blank" rel="noopener noreferrer">فروشنده</a>
       <button type="button" className="button" onClick={close}>مهمان</button>
     </> : <button type="button" className="button button-primary" onClick={close}>ورود به پنل</button>}
     <a href={BOT_URL} target="_blank" rel="noopener noreferrer">باز کردن ربات</a>

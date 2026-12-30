@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Photo } from './demo';
+import Prefs from './Prefs';
 
 const TEXT = {
-  fa: { title: 'پنل فروشنده', total: 'کل آگهی‌ها', live: 'منتشرشده', wait: 'در انتظار', sold: 'فروخته‌شده', empty: 'هنوز آگهی ندارید.', add: 'ثبت آگهی و مدیریت در ربات', loading: 'در حال دریافت…', bad: 'لینک نامعتبر یا منقضی است. در ربات دوباره /mypanel را بزنید.', toman: 'تومان',
+  fa: { title: 'پنل فروشنده', total: 'کل آگهی‌ها', live: 'منتشرشده', wait: 'در انتظار', sold: 'فروخته‌شده', empty: 'هنوز آگهی ندارید.', add: 'ثبت آگهی و مدیریت در ربات', loading: 'در حال دریافت…', bad: 'لینک نامعتبر یا منقضی است. در ربات دوباره /mypanel را بزنید. اگر ثبت‌نام نکرده‌اید، اول ثبت‌نام کنید.', toman: 'تومان',
     pending_payment: 'در انتظار پرداخت', pending_review: 'در انتظار بررسی', approved: 'تأییدشده', published: 'منتشرشده', rejected: 'ردشده', cancelled: 'لغوشده' },
   en: { title: 'Seller panel', total: 'All listings', live: 'Live', wait: 'Waiting', sold: 'Sold', empty: 'No listings yet.', add: 'Post and manage in the bot', loading: 'Loading…', bad: 'This link is invalid or expired. Send /mypanel to the bot again.', toman: 'Toman',
     pending_payment: 'Awaiting payment', pending_review: 'In review', approved: 'Approved', published: 'Live', rejected: 'Rejected', cancelled: 'Cancelled' },
 };
 
 export default function Seller({ token }) {
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem('lang') || 'fa'; } catch { return 'fa'; } });
+  const [lang] = useState(() => { try { return localStorage.getItem('lang') || 'fa'; } catch { return 'fa'; } });
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const t = TEXT[lang] || TEXT.fa;
@@ -28,7 +29,7 @@ export default function Seller({ token }) {
   const count = (...s) => data.listings.filter((x) => s.includes(x.status)).length;
   return <main className="seller">
     <header><img src="/logo.png" alt="" width="52" height="52" /><div><h1>{data.shop || data.name}</h1><small>{t.title}</small></div>
-      <button type="button" className="button" onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')}>{lang === 'fa' ? 'EN' : 'فا'}</button></header>
+      <Prefs /></header>
     <div className="seller-stats">{[[t.total, data.listings.length], [t.live, count('published')], [t.wait, count('pending_review', 'pending_payment', 'approved')], [t.sold, count('sold')]].map(([label, value]) => <div className="card" key={label}><strong>{n(value)}</strong><span>{label}</span></div>)}</div>
     {data.listings.length === 0 && <div className="card">{t.empty}</div>}
     {data.listings.map((x) => <article className="card seller-row" key={x.id}>

@@ -144,7 +144,7 @@ function App() {
       <div className="sidebar-footer"><div className="online-dot"/>سامانه فعال<span>نسخهٔ آزمایشی</span></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><div className="crumb">بازار لپ‌تاپ <span>/</span> {page === 'overview' ? 'نمای کلی' : page === 'listings' ? 'آگهی‌ها' : page === 'stats' ? 'آمار' : 'فروشنده‌ها'}</div><h1>{page === 'overview' ? 'سلام، مدیر' : page === 'listings' ? 'مدیریت آگهی‌ها' : page === 'stats' ? 'آمار و تحلیل' : 'فروشنده‌ها'}</h1></div><div className="top-actions"><span className="today-tag">محیط آزمایشی</span><button className="avatar" title="خروج از پنل" onClick={logout}>خ</button></div></header>
+      <header className="topbar"><div><div className="crumb">بازار لپ‌تاپ <span>/</span> {page === 'overview' ? 'نمای کلی' : page === 'listings' ? 'آگهی‌ها' : page === 'stats' ? 'آمار' : 'فروشنده‌ها'}</div><h1>{page === 'overview' ? 'سلام، مدیر' : page === 'listings' ? 'مدیریت آگهی‌ها' : page === 'stats' ? 'آمار و تحلیل' : 'فروشنده‌ها'}</h1></div><div className="top-actions"><span className="today-tag">محیط آزمایشی</span><button className="avatar avatar-logo" title={DEMO ? 'ورود مدیر' : 'خروج از پنل'} aria-label={DEMO ? 'ورود مدیر' : 'خروج از پنل'} onClick={DEMO ? () => window.location.assign('/?admin') : logout}><img src="/logo.png" alt="" /></button></div></header>
       {error && <div className="notice notice-error" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
       {toast && <div className="notice notice-ok" role="status">{toast}<button onClick={() => setToast('')}>×</button></div>}
 
