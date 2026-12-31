@@ -4,6 +4,7 @@ import os
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import select
 
+from app.services.categories import specs
 from app.db.models import Listing, ListingPhoto, Profile, User
 
 MAX_AGE = 7 * 24 * 3600
@@ -43,7 +44,7 @@ async def seller_view(session, telegram_id: int) -> dict | None:
     return {
         "name": profile.full_name, "shop": profile.business_name,
         "listings": [{"id": item.id, "status": item.status, "created_at": item.created_at,
-                      "has_photo": item.id in with_photo, **{
+                      "has_photo": item.id in with_photo, "specs": specs(item.fields), **{
                           key: item.fields.get(key, "") for key in ("brand", "model", "price", "ram", "storage")}}
                      for item in listings],
     }

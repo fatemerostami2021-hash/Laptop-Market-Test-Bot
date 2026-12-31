@@ -122,6 +122,7 @@ def buttons_of(markup):
 async def fill_form(chat, brand_index=2, model="ZenBook 14"):
     """Walks through every step with the normal answers and stops at the photo step."""
     await listing.start_listing(chat.text("/newlisting"), chat.state)
+    await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
     await listing.on_choice(chat.callback(f"lb:brand:{brand_index}"), chat.state)
     await listing.on_typed(chat.text(model), chat.state)
     await listing.on_choice(chat.callback("lb:ram:2"), chat.state)
@@ -141,6 +142,7 @@ def test_a_seller_can_submit_a_listing_with_photos(monkeypatch):
     async def body(factory, clock):
         chat = Chat()
         await listing.start_listing(chat.text("/newlisting"), chat.state)
+        await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
         assert "مرحله 1 از 8" in chat.sent[-1][0] and "lb:brand:other" in buttons_of(chat.last_markup)
         await fill_form(chat)
         assert "مرحله 8 از 8" in chat.last and chat.last_markup.keyboard[0][0].text == kb.BTN_PHOTOS_DONE
@@ -241,6 +243,7 @@ def test_other_lets_the_seller_type_a_brand_ram_and_contact(monkeypatch):
     async def body(factory, clock):
         chat = Chat()
         await listing.start_listing(chat.text("/newlisting"), chat.state)
+        await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
         await listing.on_choice(chat.callback("lb:brand:other"), chat.state)
         assert "نام برند" in chat.last
         await listing.on_typed(chat.text("x"), chat.state)
@@ -261,6 +264,7 @@ def test_bad_typed_answers_keep_the_seller_on_the_same_step(monkeypatch):
     async def body(factory, clock):
         chat = Chat()
         await listing.start_listing(chat.text("/newlisting"), chat.state)
+        await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
         await listing.on_choice(chat.callback("lb:brand:0"), chat.state)
         for bad in ("buy at www.x.ir", "m"):
             await listing.on_typed(chat.text(bad), chat.state)
@@ -288,6 +292,7 @@ def test_an_old_button_is_ignored(monkeypatch):
     async def body(factory, clock):
         chat = Chat()
         await listing.start_listing(chat.text("/newlisting"), chat.state)
+        await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
         await listing.on_choice(chat.callback("lb:brand:0"), chat.state)  # now asking for the model
         old = chat.callback("lb:brand:3")
         await listing.on_choice(old, chat.state)
@@ -362,8 +367,9 @@ def test_restart_and_cancel_on_the_summary(monkeypatch):
         await listing.on_photo(chat.photo("A"), chat.state)
         await listing.on_photos_done(chat.text(kb.BTN_PHOTOS_DONE), chat.state)
         await listing.on_restart(chat.callback("lb:restart"), chat.state)
+        await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
         assert "مرحله 1 از 8" in chat.last
-        assert (await chat.state.get_data())["fields"] == {} and (await chat.state.get_data())["photos"] == []
+        assert (await chat.state.get_data())["fields"] == {"category": "laptop"} and (await chat.state.get_data())["photos"] == []
         await listing.on_choice(chat.callback("lb:brand:0"), chat.state)
         await listing.on_typed(chat.text("T14"), chat.state)
         await listing.on_listing_cancel(chat.callback("lb:cancel"), chat.state)  # wrong state: ignored
@@ -407,6 +413,7 @@ def test_the_menu_buttons_open_the_form_and_the_list(monkeypatch):
     async def body(factory, clock):
         chat = Chat()
         await menu.on_new_listing_button(chat.text(kb.BTN_NEW_LISTING), chat.state)
+        await listing.on_choice(chat.callback("lb:category:laptop"), chat.state)
         assert "مرحله 1 از 8" in chat.last
         await chat.state.set_state(listing.NewListing.typed)
         await menu.on_my_listings_button(chat.text(kb.BTN_MY_LISTINGS), chat.state)

@@ -3,6 +3,7 @@
 No Telegram calls here. The rules are the same as in the group (format, hours, daily limit,
 duplicates) and are applied at submission time.
 """
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -43,6 +44,8 @@ STATUS_FA = {
 MAX_PHOTOS = 4
 MAX_OPEN_LISTINGS = 3  # listings waiting for payment per seller
 
+from app.services import categories as cat
+
 BRANDS = ["Lenovo", "HP", "Dell", "Asus", "Acer", "Apple", "MSI", "Samsung"]
 RAM_OPTIONS = ["4GB", "8GB", "16GB", "32GB", "64GB"]
 STORAGE_OPTIONS = ["128GB SSD", "256GB SSD", "512GB SSD", "1TB SSD", "2TB SSD"]
@@ -50,6 +53,7 @@ FIELD_ORDER = ["brand", "model", "ram", "storage", "price", "condition", "contac
 FIELD_LABELS_FA = {
     "brand": "برند", "model": "مدل", "ram": "رم", "storage": "حافظه",
     "price": "قیمت", "condition": "وضعیت", "contact": "تماس",
+    **cat.LABELS,
 }
 
 PRICE_MIN, PRICE_MAX = 1_000_000, 2_000_000_000  # in toman
@@ -65,7 +69,7 @@ def validate_text_field(name: str, raw: str) -> str:
     """For brand, model, ram and storage typed by the seller. Raises ValueError (Persian)."""
     value = _clean(raw)
     limits = {"brand": (2, 30), "model": (2, 60), "ram": (2, 20), "storage": (2, 30)}
-    low, high = limits[name]
+    low, high = limits.get(name, (1, 30))
     if not low <= len(value) <= high:
         raise ValueError(f"{FIELD_LABELS_FA[name]} باید بین {low} تا {high} حرف باشد.")
     if any(word in value.lower() for word in _SPAM):
@@ -75,14 +79,14 @@ def validate_text_field(name: str, raw: str) -> str:
     return value
 
 
-def parse_price(raw: str) -> int:
+def parse_price(raw: str, minimum: int = PRICE_MIN) -> int:
     """'45,000,000', '۴۵۰۰۰۰۰۰' and '45000000 تومان' all give 45000000 (toman)."""
     digits = re.sub(r"\D", "", normalize(raw or ""))
     if not digits:
         raise ValueError("قیمت را به عدد و به تومان بنویسید (مثلاً 45000000).")
     price = int(digits)
-    if not PRICE_MIN <= price <= PRICE_MAX:
-        raise ValueError(f"قیمت باید بین {PRICE_MIN:,} و {PRICE_MAX:,} تومان باشد.")
+    if not minimum <= price <= PRICE_MAX:
+        raise ValueError(f"قیمت باید بین {minimum:,} و {PRICE_MAX:,} تومان باشد.")
     return price
 
 
@@ -101,22 +105,15 @@ def contact_from_profile(phone: str) -> str:
 
 def fields_to_text(fields: dict) -> str:
     """The same Persian template the group uses, so one parser and one fingerprint serve both."""
-    return "\n".join([
-        f"برند: {fields['brand']}",
-        f"مدل: {fields['model']}",
-        f"رم: {fields['ram']}",
-        f"حافظه: {fields['storage']}",
-        f"قیمت: {int(fields['price']):,}",
-        f"وضعیت: {fields['condition']}",
-        f"تماس: {fields['contact']}",
-    ])
+    return "\n".join(f"{FIELD_LABELS_FA[k]}: {int(fields[k]):,}" if k == "price" else f"{FIELD_LABELS_FA[k]}: {fields[k]}"
+                     for k in cat.field_order(fields))
 
 
 def format_caption(fields: dict) -> str:
-    lines = ["💻 " + f"{fields['brand']} {fields['model']}"]
+    extra = cat.CATEGORIES[cat.category_of(fields)]
+    lines = [f"{extra[1]} {fields['brand']} {fields['model']}"]
+    lines += [f"• {FIELD_LABELS_FA[k]}: {fields[k]}" for k in extra[2]]
     lines += [
-        f"• رم: {fields['ram']}",
-        f"• حافظه: {fields['storage']}",
         f"• وضعیت: {fields['condition']}",
         f"• قیمت: {int(fields['price']):,} تومان",
         f"• تماس: {fields['contact']}",
@@ -205,11 +202,15 @@ async def check_submission(
     session: AsyncSession, settings: GroupSettings, user: User, fields: dict, when: datetime, exempt: bool
 ) -> Decision:
     """The full rules, in the same order as in the group: format, hours, daily limit, duplicates."""
-    result = check_offer(fields_to_text(fields))
-    if not result.is_valid:
-        reasons = list(result.invalid.values()) + [f"{FIELD_LABELS_FA[f]} کم است" for f in result.missing]
-        return _base(settings, INVALID, reason=" | ".join(reasons))
-    fingerprint = offer_fingerprint(result.fields)
+    if cat.category_of(fields) == "laptop":  # the group's offer rules describe a laptop
+        result = check_offer(fields_to_text(fields))
+        if not result.is_valid:
+            reasons = list(result.invalid.values()) + [f"{FIELD_LABELS_FA[f]} کم است" for f in result.missing]
+            return _base(settings, INVALID, reason=" | ".join(reasons))
+        fingerprint = offer_fingerprint(result.fields)
+    else:
+        text = f"{cat.category_of(fields)}\n{fields_to_text({**fields, 'contact': ''})}"
+        fingerprint = hashlib.sha256(normalize(text).lower().encode()).hexdigest()
     pre = await precheck(session, settings, user, when, exempt)
     if pre.status != ACCEPTED:
         return pre

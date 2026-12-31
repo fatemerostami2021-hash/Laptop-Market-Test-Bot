@@ -34,7 +34,7 @@ export default function Seller({ token }) {
     {data.listings.length === 0 && <div className="card">{t.empty}</div>}
     {data.listings.map((x) => <article className="card seller-row" key={x.id}>
       {x.has_photo && !['rejected', 'cancelled'].includes(x.status) && <Photo src={`/api/public/photos/${x.id}/0`} />}
-      <div><b dir="auto">{x.brand} {x.model}</b><span dir="ltr">{x.ram} · {x.storage}</span><span>{n(x.price)} {t.toman}</span><em>{t[x.status] || x.status}</em></div>
+      <div><b dir="auto">{x.brand} {x.model}</b><span dir="auto">{x.specs}</span><span>{n(x.price)} {t.toman}</span><em>{t[x.status] || x.status}</em></div>
     </article>)}
     <a className="button button-primary" href="https://t.me/fr_laptop_market_test_bot">{t.add}</a>
   </main>;

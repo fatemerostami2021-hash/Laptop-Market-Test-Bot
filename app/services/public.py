@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 
 from app.db.models import Listing, ListingPhoto
 from app.services.activity import overview
+from app.services.categories import category_of, specs
 from app.services.stats import build_stats
 
 
@@ -32,6 +33,7 @@ async def public_view(session, today: date, days: int) -> dict:
     result["listings"] = [
         {"id": r.id, "status": r.status, "created_at": r.created_at, "brand": clean(r.fields.get("brand")),
          "model": clean(r.fields.get("model")), "price": r.fields.get("price", 0),
+         "category": category_of(r.fields), "specs": clean(specs(r.fields)),
          **{key: clean(r.fields.get(key)) for key in ("ram", "storage", "condition")},
          # rejected and cancelled listings show no photos
          "photo_count": photos.get(r.id, 0) if r.status in PUBLIC_PHOTOS else 0} for r in rows]

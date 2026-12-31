@@ -21,6 +21,7 @@ from aiogram.types import (
 from app.bot import keyboards as kb
 from app.bot.admin import is_admin_of
 from app.db.session import SessionLocal
+from app.services import categories as cat
 from app.services import listings as ls
 from app.services import publishing
 from app.services import profiles
@@ -31,7 +32,6 @@ from app.services.payments import payment_instructions, queue_without_payment
 router = Router()
 log = logging.getLogger(__name__)
 PRIVATE = F.chat.type == "private"
-TOTAL_STEPS = len(ls.FIELD_ORDER) + 1  # the fields and the photos
 
 
 class NewListing(StatesGroup):
@@ -90,16 +90,33 @@ async def start_listing(message: Message, state: FSMContext) -> None:
     await message.answer(
         "📝 ثبت آگهی جدید\nدر هر مرحله می‌توانید با «❌ انصراف» خارج شوید.", reply_markup=kb.cancel_keyboard()
     )
-    await ask_field(message, state, "brand", tg_user.id)
+    await ask_category(message, state)
+
+
+async def ask_category(message: Message, state: FSMContext) -> None:
+    await state.set_state(NewListing.choosing)
+    await state.update_data(field="category")
+    rows = chunk([(f"{v[1]} {v[0]}", f"lb:category:{k}") for k, v in cat.CATEGORIES.items()], 2)
+    await message.answer("چه چیزی می‌فروشید؟", reply_markup=buttons(rows))
 
 
 # ---------------------------------------------------------------- asking one field
-def step_title(field: str) -> str:
-    return f"مرحله {ls.FIELD_ORDER.index(field) + 1} از {TOTAL_STEPS} — {ls.FIELD_LABELS_FA[field]}\n"
+def step_title(field: str, fields: dict) -> str:
+    order = cat.field_order(fields)
+    return f"مرحله {order.index(field) + 1} از {len(order) + 1} — {ls.FIELD_LABELS_FA[field]}\n"
+
+
+def choices(field: str, fields: dict) -> list[str] | None:
+    category = cat.category_of(fields)
+    if field == "brand":
+        return cat.CATEGORIES[category][3]
+    if field == "storage" and category != "laptop":
+        return cat.PHONE_STORAGE
+    return CHOICES.get(field)
 
 
 CHOICES = {
-    "brand": ls.BRANDS,
+    **cat.CHOICES,
     "ram": ls.RAM_OPTIONS,
     "storage": ls.STORAGE_OPTIONS,
 }
@@ -113,10 +130,17 @@ TYPED_PROMPTS = {
 }
 
 
+def typed_prompt(field: str, fields: dict) -> str:
+    if field == "model" and cat.category_of(fields) != "laptop":
+        return "مدل یا نام کالا را بنویسید:"
+    return TYPED_PROMPTS.get(field, f"{ls.FIELD_LABELS_FA[field]} را بنویسید:")
+
+
 async def ask_field(message: Message, state: FSMContext, field: str, user_id: int) -> None:
-    title = step_title(field)
-    if field in CHOICES:
-        options = CHOICES[field]
+    fields = (await state.get_data())["fields"]
+    title = step_title(field, fields)
+    options = choices(field, fields)
+    if options:
         rows = chunk([(o, f"lb:{field}:{i}") for i, o in enumerate(options)], 2 if field != "ram" else 3)
         rows.append([("✍️ سایر", f"lb:{field}:other")])
         await state.set_state(NewListing.choosing)
@@ -133,21 +157,21 @@ async def ask_field(message: Message, state: FSMContext, field: str, user_id: in
             title + "خریدار با کدام شماره یا آیدی تماس بگیرد؟",
             reply_markup=buttons([[("📞 شماره پروفایل من", "lb:contact:profile")], [("✍️ شماره یا آیدی دیگر", "lb:contact:other")]]),
         )
-    else:  # model, price: always typed
+    else:  # model, price, color, size, compatibility: always typed
         await state.set_state(NewListing.typed)
         await state.update_data(field=field)
-        await message.answer(title + TYPED_PROMPTS[field])
+        await message.answer(title + typed_prompt(field, fields))
 
 
 async def next_step(message: Message, state: FSMContext, user_id: int) -> None:
     fields = (await state.get_data())["fields"]
-    for field in ls.FIELD_ORDER:
+    for field in cat.field_order(fields):
         if field not in fields:
             await ask_field(message, state, field, user_id)
             return
     await state.set_state(NewListing.photos)
     await message.answer(
-        f"مرحله {TOTAL_STEPS} از {TOTAL_STEPS} — عکس‌ها\nبین ۱ تا {ls.MAX_PHOTOS} عکس از لپ‌تاپ بفرستید "
+        f"مرحله {len(cat.field_order(fields)) + 1} از {len(cat.field_order(fields)) + 1} — عکس‌ها\nبین ۱ تا {ls.MAX_PHOTOS} عکس از کالا بفرستید "
         "(به‌صورت عکس، نه فایل). می‌توانید چند عکس را یک‌جا بفرستید. وقتی تمام شد، «✅ تمام شد، ادامه» را بزنید.",
         reply_markup=kb.photos_keyboard(),
     )
@@ -170,9 +194,13 @@ async def on_choice(callback: CallbackQuery, state: FSMContext):
     user_id = callback.from_user.id
     message = callback.message  # the bot's own message: only used to send the next prompt
 
+    if field == "category":
+        await store_field(state, "category", value)
+        await next_step(message, state, user_id)
+        return
     if value == "other":
         await state.set_state(NewListing.typed)
-        await message.answer(TYPED_PROMPTS[field])
+        await message.answer(typed_prompt(field, (await state.get_data())["fields"]))
         return
     if field == "condition":
         await store_field(state, field, "نو" if value == "new" else "استوک")
@@ -185,7 +213,8 @@ async def on_choice(callback: CallbackQuery, state: FSMContext):
             return
         await store_field(state, field, ls.contact_from_profile(profile.phone))
     else:
-        await store_field(state, field, CHOICES[field][int(value)])
+        fields = (await state.get_data())["fields"]
+        await store_field(state, field, choices(field, fields)[int(value)])
     await next_step(message, state, user_id)
 
 
@@ -195,7 +224,10 @@ async def on_typed(message: Message, state: FSMContext):
     field = (await state.get_data())["field"]
     try:
         if field == "price":
-            value = ls.parse_price(message.text)
+            # accessories are far cheaper than devices
+            fields = (await state.get_data())["fields"]
+            minimum = 50_000 if cat.category_of(fields) == "accessory" else ls.PRICE_MIN
+            value = ls.parse_price(message.text, minimum)
         elif field == "contact":
             value = ls.validate_contact(message.text)
         else:
@@ -318,7 +350,7 @@ async def on_restart(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
     await state.update_data(fields={}, photos=[], last_group=None)
     await callback.message.answer("از نو شروع می‌کنیم.", reply_markup=kb.cancel_keyboard())
-    await ask_field(callback.message, state, "brand", callback.from_user.id)
+    await ask_category(callback.message, state)
 
 
 @router.callback_query(F.data == "lb:cancel", NewListing.confirm)
