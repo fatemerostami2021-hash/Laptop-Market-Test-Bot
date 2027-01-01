@@ -40,7 +40,7 @@ export async function demoRequest(path, options = {}) {
   if (!response.ok || !data) throw new Error('ارتباط با ربات برقرار نشد. کمی بعد دوباره تلاش کنید.');
   const listings = data.listings.map((r) => ({
     id: r.id, status: r.status, created_at: r.created_at, photo_count: r.photo_count, seller_username: '', seller_id: 'پنهان', has_receipt: false,
-    fields: { brand: r.brand, model: r.model, price: r.price, ram: r.ram, storage: r.storage, condition: r.condition, contact: 'پنهان' },
+    fields: { ...r.details, category: r.category, brand: r.brand, model: r.model, price: r.price, condition: r.condition, contact: 'پنهان' },
   }));
   if (name === 'overview') return { ...data, settings: {} };
   if (name === 'stats') return data.stats;

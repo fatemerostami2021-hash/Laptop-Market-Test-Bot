@@ -31,6 +31,19 @@ html[dir="ltr"] th, html[dir="ltr"] td { text-align: left; }
 .prefs button[aria-pressed="true"] { border: 2px solid #ff7a00; box-shadow: 0 0 14px rgba(255,122,0,.6); }
 .prefs svg { width: 24px; height: 16px; border-radius: 3px; }
 .prefs.floating { position: fixed; z-index: 30; left: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); }
-/* Light theme: the whole dark design is inverted, keeping hues; pictures and flags are turned back. */
-html[data-theme="light"] { filter: invert(1) hue-rotate(180deg); background: #070605; }
-html[data-theme="light"] :is(img, canvas, .prefs svg) { filter: invert(1) hue-rotate(180deg); }
+/* Light theme: real colours, so flags, logo and photos keep their own. */
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="light"] :is(body, .login-shell) { background: #f7f5f2; color: #1f1a16; }
+html[data-theme="light"] :is(.sidebar, .topbar, .card, .panel, .login-card, .detail-modal, .modal-head, .modal-actions, .welcome) { background: #fff; color: #1f1a16; border-color: #eadfd4; }
+html[data-theme="light"] :is(.sidebar, .topbar, .card, .panel, .login-card, .detail-modal, .welcome) :is(h1, h2, h3, b, strong, span, small, p, td, th, li, label, div, em) { color: #1f1a16; border-color: #eadfd4; }
+html[data-theme="light"] :is(.card, .panel) :is(em, .status), html[data-theme="light"] .welcome a:not(.button) { color: #b45300; }
+html[data-theme="light"] :is(.button:not(.button-primary), select, input, .search-box, .spec) { background: #fff; color: #1f1a16; border-color: #e2d3c4; box-shadow: 0 3px 10px rgba(80,50,20,.12); }
+html[data-theme="light"] :is(.button-primary, .nav-item.active), html[data-theme="light"] :is(.button-primary, .nav-item.active) * { color: #1f0d00; }
+html[data-theme="light"] .tiles button { color: #1f1a16; background: linear-gradient(160deg, #fff, #ffe2c4); box-shadow: 0 8px 18px rgba(160,90,20,.2); }
+html[data-theme="light"] .tiles button * { color: #1f1a16; }
+html[data-theme="light"] .prefs button { background: #fff; border-color: #e2d3c4; }
+.cat-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 12px; }
+.cat-chips .button { flex: none; padding: 8px 16px; }
+html[data-theme="light"] :is(.today-tag, .status, .table-heading small, .nav-item b, .nav-item em) { background: #fff1e0; color: #8a3f00; border-color: #f0d3b0; }
+html[data-theme="light"] .nav-item:not(.active), html[data-theme="light"] .nav-item:not(.active) * { color: #4a3b2e; }
+html[data-theme="light"] :is(th, td, tr, table, thead) { background: transparent; color: #1f1a16; border-color: #eadfd4; }

@@ -1,10 +1,11 @@
+import { LOCALE } from './lang';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import './home.css';
 import { DEMO } from './demo';
 import Prefs from './Prefs';
 
-const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
+const fa = (n) => Number(n || 0).toLocaleString(LOCALE);
 const KINDS = { '/start': 'استارت ربات', join: 'عضو جدید گروه', leave: 'خروج از گروه', registered: 'ثبت‌نام کامل', listing: 'ثبت آگهی', receipt: 'ارسال رسید', offer: 'آفر در گروه', warning: 'اخطار' };
 const BOT = [
   ['ثبت‌نام فروشنده', 'رضایت، نام، شماره و فروشگاه', []],
@@ -92,7 +93,7 @@ export default function Home({ request, csrf }) {
     <nav className="tiles" aria-label="آمار سریع">{[['استارت', c.starters, '/start'], ['ثبت‌نام', c.registered, 'registered'], ['کاربران', c.users, ''], ['آگهی', c.listings, 'listing']].map(([l, v, k]) =>
       <button type="button" key={l} aria-pressed={filter === k} onClick={() => { setFilter(k); document.getElementById('feed').scrollIntoView({ behavior: 'smooth' }); }}><b>{fa(v)}</b><span>{l}</span></button>)}</nav>
     <div className="home-top">
-      <div className="card"><h2>فعالیت ۷ روز اخیر</h2><div className="chart">{data.daily.map((d) => <div key={d.date}><b>{fa(d.count)}</b><i style={{ height: `${(d.count / max) * 120}px` }} /><small>{new Date(d.date).toLocaleDateString('fa-IR', { weekday: 'short' })}</small></div>)}</div></div>
+      <div className="card"><h2>فعالیت ۷ روز اخیر</h2><div className="chart">{data.daily.map((d) => <div key={d.date}><b>{fa(d.count)}</b><i style={{ height: `${(d.count / max) * 120}px` }} /><small>{new Date(d.date).toLocaleDateString(LOCALE, { weekday: 'short' })}</small></div>)}</div></div>
     </div>
     <div className="home-top">
       <div className="card"><h2>مسیر کاربر</h2><div className="stairs">{funnel.map(([l, n]) => <div key={l}><b>{fa(n)}</b><i style={{ height: `${(n / top) * 160}px` }} /><span>{l}</span></div>)}</div></div>
@@ -101,7 +102,7 @@ export default function Home({ request, csrf }) {
     <div className="card" id="feed"><div className="head"><h2>فعالیت زندهٔ ربات</h2>
       <select aria-label="نوع فعالیت" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">همه</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
       <div className="scroll"><table><thead><tr><th>رویداد</th><th>کاربر</th><th>زمان</th></tr></thead><tbody>
-        {events.map((e, i) => <tr key={i}><td>{KINDS[e.kind] || (e.kind.startsWith('button:') ? `دکمه: ${e.kind.slice(7)}` : e.kind)}</td><td dir="ltr">{e.name || '—'}</td><td>{new Date(e.at).toLocaleString('fa-IR')}</td></tr>)}
+        {events.map((e, i) => <tr key={i}><td>{KINDS[e.kind] || (e.kind.startsWith('button:') ? `دکمه: ${e.kind.slice(7)}` : e.kind)}</td><td dir="ltr">{e.name || '—'}</td><td>{new Date(e.at).toLocaleString(LOCALE)}</td></tr>)}
       </tbody></table>{events.length === 0 && <p>هنوز رویدادی ثبت نشده است.</p>}</div>
     </div>
     <h2>بخش‌های ربات و کنترل آن‌ها</h2>
@@ -110,7 +111,7 @@ export default function Home({ request, csrf }) {
         ? <label key={k}><span>{data.settings[k].label}</span><button type="button" role="switch" aria-checked={data.settings[k].value} className="switch" onClick={() => save(k, data.settings[k].value ? 'off' : 'on')} /></label>
         : <label key={k}><span>{data.settings[k].label}</span><input key={data.settings[k].value} type="number" defaultValue={data.settings[k].value} onBlur={(e) => e.target.value !== String(data.settings[k].value) && save(k, e.target.value)} /></label>))}
     </div>)}</div>
-    <div className="card hero"><div><h2>ربات بازار لپ‌تاپ را امتحان کنید</h2>
+    <div className="card hero"><div><h2>ربات بازار دیجیتال را امتحان کنید</h2>
       <ol>{STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
       <a className="button button-primary" href={BOT_URL} target="_blank" rel="noopener noreferrer">باز کردن ربات در تلگرام</a>
       {DEMO && <p>این صفحه زنده است. نام‌ها پنهان می‌شوند. <a href="/?admin">ورود مدیر</a></p>}</div>

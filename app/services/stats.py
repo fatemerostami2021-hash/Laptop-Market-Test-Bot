@@ -28,5 +28,6 @@ async def build_stats(session, today: date, days: int) -> dict:
         },
         "daily": [{"date": d.isoformat(), "listings": per_listing[d], "offers": per_offer[d]} for d in daily],
         "brands": Counter(row.fields.get("brand", "—") for row in listings).most_common(5),
+        "categories": Counter(row.fields.get("category", "laptop") for row in listings).most_common(),
         "reasons": Counter(row.reject_code or "unknown" for row in offers if not row.is_valid).most_common(),
     }

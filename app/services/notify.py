@@ -11,6 +11,7 @@ from aiogram import Bot
 from sqlalchemy import func, select
 
 from app.db.models import ActivityEvent, Listing, Profile
+from app.services.categories import CATEGORIES, category_of
 
 log = logging.getLogger(__name__)
 MODELS = (ActivityEvent, Profile, Listing)
@@ -21,7 +22,7 @@ def message_for(row, level: str) -> str | None:
         return f"📝 ثبت‌نام جدید: {row.full_name}"
     if isinstance(row, Listing):
         fields = row.fields
-        return f"💻 آگهی جدید #{row.id}: {fields.get('brand', '')} {fields.get('model', '')}"
+        return f"{CATEGORIES[category_of(fields)][1]} آگهی جدید #{row.id}: {fields.get('brand', '')} {fields.get('model', '')}"
     who = f"@{row.name}" if row.name else str(row.telegram_id)
     if row.kind == "/start" and level == "all":
         return f"🚀 استارت ربات: {who}"

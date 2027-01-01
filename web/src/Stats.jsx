@@ -1,7 +1,9 @@
+import { LOCALE } from './lang';
 import { useEffect, useState } from 'react';
 import './stats.css';
+import { CATEGORIES } from './categories';
 
-const fa = (n) => Number(n || 0).toLocaleString('fa-IR');
+const fa = (n) => Number(n || 0).toLocaleString(LOCALE);
 const REASONS = { invalid: 'قالب نادرست', outside_hours: 'خارج از ساعت', limit: 'سقف روزانه', duplicate: 'تکراری', unknown: 'نامشخص' };
 
 function Bars({ title, rows }) {
@@ -31,8 +33,9 @@ export default function Stats({ request }) {
     <div className="range">{[7, 30, 90].map((n) => <button key={n} className={`button ${days === n ? 'button-primary' : 'button-light'}`} onClick={() => setDays(n)}>{fa(n)} روز</button>)}</div>
     <div className="kpis">{cards.map(([label, value]) => <div className="panel stat-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
     <section className="panel stat-card"><h2>فعالیت روزانه (آگهی + آفر)</h2>
-      <div className="columns">{data.daily.map((d) => <i key={d.date} title={`${new Date(d.date).toLocaleDateString('fa-IR')}: ${fa(d.listings + d.offers)}`} style={{ height: `${((d.listings + d.offers) / max) * 100}%` }} />)}</div>
+      <div className="columns">{data.daily.map((d) => <i key={d.date} title={`${new Date(d.date).toLocaleDateString(LOCALE)}: ${fa(d.listings + d.offers)}`} style={{ height: `${((d.listings + d.offers) / max) * 100}%` }} />)}</div>
     </section>
+    <Bars title="آگهی هر دسته" rows={(data.categories || []).map(([k, n]) => [CATEGORIES[k] || k, n])} />
     <div className="two"><Bars title="برندهای پرآگهی" rows={data.brands} /><Bars title="دلایل رد آفر" rows={data.reasons.map(([k, n]) => [REASONS[k] || k, n])} /></div>
   </section>;
 }

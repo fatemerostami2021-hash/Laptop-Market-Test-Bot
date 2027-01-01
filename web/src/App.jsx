@@ -1,6 +1,8 @@
+import { LOCALE } from './lang';
 import { useCallback, useEffect, useState } from 'react';
 import { DEMO, demoRequest, photoUrl, receiptUrl, Photo, PUBLIC_SITE } from './demo';
 import Stats from './Stats';
+import { CATEGORIES, categoryOf, specList } from './categories';
 import Home from './Home';
 
 const STATUS = {
@@ -15,7 +17,7 @@ const STATUS = {
   expired: ['منقضی‌شده', 'muted'],
 };
 
-const money = (value) => `${Number(value || 0).toLocaleString('fa-IR')} تومان`;
+const money = (value) => `${Number(value || 0).toLocaleString(LOCALE)} تومان`;
 
 async function request(path, options = {}) {
   if (DEMO) return demoRequest(path, options);
@@ -45,7 +47,7 @@ function Login({ onLogin }) {
     <div className="login-art" aria-hidden="true"><div className="chip">IT</div><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="art-caption">LAPTOP MARKET<br/><b>CONTROL ROOM</b></div></div>
     <form className="login-card" onSubmit={submit}>
       <div className="eyebrow">پنل مدیران · دسترسی محدود</div>
-      <h1>بازار لپ‌تاپ</h1>
+      <h1>بازار دیجیتال</h1>
       <p>{DEMO ? 'نسخهٔ نمایشی با دادهٔ ساختگی؛ فقط دکمهٔ ورود را بزنید.' : 'برای بررسی آگهی‌ها وارد شوید.'}</p>
       <label>نام کاربری<input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
       <label>گذرواژه<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
@@ -65,6 +67,7 @@ function App() {
   const [listings, setListings] = useState([]);
   const [sellers, setSellers] = useState([]);
   const [status, setStatus] = useState('');
+  const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
   const [toast, setToast] = useState('');
@@ -133,30 +136,31 @@ function App() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><img className="brand-logo" src="/logo.png" alt="" width="52" height="52" /><div><b>بازار لپ‌تاپ</b><small>اتاق مدیریت</small></div></div>
+      <div className="brand"><img className="brand-logo" src="/logo.png" alt="" width="52" height="52" /><div><b>بازار دیجیتال</b><small>اتاق مدیریت</small></div></div>
       <div className="side-label">مدیریت بازار</div>
       <nav>
         <button className={page === 'overview' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('overview')}><span className="nav-icon">▦</span>نمای کلی</button>
-        <button className={page === 'listings' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('listings')}><span className="nav-icon">▤</span>آگهی‌ها{reviewCount > 0 && <em>{reviewCount.toLocaleString('fa-IR')}</em>}</button>
+        <button className={page === 'listings' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('listings')}><span className="nav-icon">▤</span>آگهی‌ها{reviewCount > 0 && <em>{reviewCount.toLocaleString(LOCALE)}</em>}</button>
         <button className={page === 'sellers' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('sellers')}><span className="nav-icon">♙</span>فروشنده‌ها</button>
         <button className={page === 'stats' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('stats')}><span className="nav-icon">◔</span>آمار</button>
       </nav>
       <div className="sidebar-footer"><div className="online-dot"/>سامانه فعال<span>نسخهٔ آزمایشی</span></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><div className="crumb">بازار لپ‌تاپ <span>/</span> {page === 'overview' ? 'نمای کلی' : page === 'listings' ? 'آگهی‌ها' : page === 'stats' ? 'آمار' : 'فروشنده‌ها'}</div><h1>{page === 'overview' ? 'سلام، مدیر' : page === 'listings' ? 'مدیریت آگهی‌ها' : page === 'stats' ? 'آمار و تحلیل' : 'فروشنده‌ها'}</h1></div><div className="top-actions"><span className="today-tag">محیط آزمایشی</span><button className="avatar avatar-logo" title={DEMO ? 'ورود مدیر' : 'خروج از پنل'} aria-label={DEMO ? 'ورود مدیر' : 'خروج از پنل'} onClick={DEMO ? () => window.location.assign('/?admin') : logout}><img src="/logo.png" alt="" /></button></div></header>
+      <header className="topbar"><div><div className="crumb">بازار دیجیتال <span>/</span> {page === 'overview' ? 'نمای کلی' : page === 'listings' ? 'آگهی‌ها' : page === 'stats' ? 'آمار' : 'فروشنده‌ها'}</div><h1>{page === 'overview' ? 'سلام، مدیر' : page === 'listings' ? 'مدیریت آگهی‌ها' : page === 'stats' ? 'آمار و تحلیل' : 'فروشنده‌ها'}</h1></div><div className="top-actions"><span className="today-tag">محیط آزمایشی</span><button className="avatar avatar-logo" title={DEMO ? 'ورود مدیر' : 'خروج از پنل'} aria-label={DEMO ? 'ورود مدیر' : 'خروج از پنل'} onClick={DEMO ? () => window.location.assign('/?admin') : logout}><img src="/logo.png" alt="" /></button></div></header>
       {error && <div className="notice notice-error" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
       {toast && <div className="notice notice-ok" role="status">{toast}<button onClick={() => setToast('')}>×</button></div>}
 
       {page === 'overview' && <Home request={request} csrf={csrf} />}
       {page === 'listings' && <section className="content">
         <div className="list-toolbar"><div className="search-box"><span>⌕</span><input placeholder="جست‌وجو در برند یا مدل…" value={query} onChange={(e) => setQuery(e.target.value)} /></div><select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="فیلتر وضعیت"><option value="">همهٔ وضعیت‌ها</option>{Object.entries(STATUS).map(([key, [label]]) => <option value={key} key={key}>{label}</option>)}</select><button className="button button-light" onClick={loadListings}>به‌روزرسانی</button></div>
-        <section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">فهرست بازار</span><h2>آگهی‌ها <small>{listings.length.toLocaleString('fa-IR')}</small></h2></div><span className="result-note">برای دیدن عکس و بررسی، یک ردیف را باز کن.</span></div>
-          {loading ? <div className="empty-state">در حال دریافت آگهی‌ها…</div> : listings.length === 0 ? <div className="empty-state"><b>آگهی‌ای پیدا نشد</b><span>فیلتر را عوض کن یا دوباره بارگذاری کن.</span></div> : <div className="table-scroll"><table><thead><tr><th>آگهی</th><th>قیمت</th><th>فروشنده</th><th>ثبت شده</th><th>وضعیت</th><th/></tr></thead><tbody>{listings.map((row) => <tr key={row.id} onClick={() => setSelected(row)}><td><div className="table-item"><div className="table-photo">{row.photo_count ? <Photo src={photoUrl(row.id, 0)} /> : '▧'}</div><div><b>{row.fields.brand} {row.fields.model}</b><small>آگهی #{row.id} · {row.photo_count} عکس</small></div></div></td><td>{money(row.fields.price)}</td><td>{row.seller_username ? `@${row.seller_username}` : `شناسه ${row.seller_id ?? '—'}`}</td><td>{new Date(row.created_at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}</td><td><Status value={row.status}/></td><td><button className="open-row" aria-label={`بازکردن آگهی ${row.id}`}>←</button></td></tr>)}</tbody></table></div>}
+        <div className="cat-chips" role="group" aria-label="دسته">{[['', 'همهٔ دسته‌ها'], ...Object.entries(CATEGORIES)].map(([key, label]) => <button type="button" key={key} className={`button ${category === key ? 'button-primary' : ''}`} aria-pressed={category === key} onClick={() => setCategory(key)}>{label}</button>)}</div>
+        <section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">فهرست بازار</span><h2>آگهی‌ها <small>{listings.length.toLocaleString(LOCALE)}</small></h2></div><span className="result-note">برای دیدن عکس و بررسی، یک ردیف را باز کن.</span></div>
+          {loading ? <div className="empty-state">در حال دریافت آگهی‌ها…</div> : listings.length === 0 ? <div className="empty-state"><b>آگهی‌ای پیدا نشد</b><span>فیلتر را عوض کن یا دوباره بارگذاری کن.</span></div> : <div className="table-scroll"><table><thead><tr><th>آگهی</th><th>قیمت</th><th>فروشنده</th><th>ثبت شده</th><th>وضعیت</th><th/></tr></thead><tbody>{listings.filter((row) => !category || categoryOf(row.fields) === category).map((row) => <tr key={row.id} onClick={() => setSelected(row)}><td><div className="table-item"><div className="table-photo">{row.photo_count ? <Photo src={photoUrl(row.id, 0)} /> : '▧'}</div><div><b>{row.fields.brand} {row.fields.model}</b><small>آگهی #{row.id} · {row.photo_count} عکس</small></div></div></td><td>{money(row.fields.price)}</td><td>{row.seller_username ? `@${row.seller_username}` : `شناسه ${row.seller_id ?? '—'}`}</td><td>{new Date(row.created_at).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })}</td><td><Status value={row.status}/></td><td><button className="open-row" aria-label={`بازکردن آگهی ${row.id}`}>←</button></td></tr>)}</tbody></table></div>}
         </section>
       </section>}
 
-      {page === 'sellers' && <section className="content"><section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">حساب‌های ثبت‌شده</span><h2>فروشنده‌ها <small>{sellers.length.toLocaleString('fa-IR')}</small></h2></div><span className="result-note">شمارهٔ تماس خصوصی در این فهرست نمایش داده نمی‌شود.</span></div><div className="table-scroll"><table><thead><tr><th>فروشنده</th><th>شناسهٔ تلگرام</th><th>عضویت</th></tr></thead><tbody>{sellers.map((seller) => <tr key={seller.id}><td><div className="seller-name"><span className="seller-avatar">ف</span><b>{seller.username ? `@${seller.username}` : `فروشنده ${seller.id}`}</b></div></td><td className="mono">{seller.telegram_id}</td><td>{seller.joined_at ? new Date(seller.joined_at).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td></tr>)}</tbody></table></div></section></section>}
+      {page === 'sellers' && <section className="content"><section className="panel table-panel"><div className="table-heading"><div><span className="eyebrow">حساب‌های ثبت‌شده</span><h2>فروشنده‌ها <small>{sellers.length.toLocaleString(LOCALE)}</small></h2></div><span className="result-note">شمارهٔ تماس خصوصی در این فهرست نمایش داده نمی‌شود.</span></div><div className="table-scroll"><table><thead><tr><th>فروشنده</th><th>شناسهٔ تلگرام</th><th>عضویت</th></tr></thead><tbody>{sellers.map((seller) => <tr key={seller.id}><td><div className="seller-name"><span className="seller-avatar">ف</span><b>{seller.username ? `@${seller.username}` : `فروشنده ${seller.id}`}</b></div></td><td className="mono">{seller.telegram_id}</td><td>{seller.joined_at ? new Date(seller.joined_at).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' }) : '—'}</td></tr>)}</tbody></table></div></section></section>}
       {page === 'stats' && <Stats request={request} />}
     </main>
     {selected && <ListingModal listing={selected} onClose={() => setSelected(null)} onApprove={() => approve(selected)} onReject={() => reject(selected)} />}
@@ -164,7 +168,7 @@ function App() {
 }
 
 function Metric({ label, value, icon, tone, onClick }) {
-  return <button className={`metric-card metric-${tone}`} onClick={onClick}><div className="metric-top"><span>{label}</span><b>{icon}</b></div><strong>{Number(value).toLocaleString('fa-IR')}</strong><small>مشاهدهٔ فهرست <span>←</span></small></button>;
+  return <button className={`metric-card metric-${tone}`} onClick={onClick}><div className="metric-top"><span>{label}</span><b>{icon}</b></div><strong>{Number(value).toLocaleString(LOCALE)}</strong><small>مشاهدهٔ فهرست <span>←</span></small></button>;
 }
 
 function ListingModal({ listing, onClose, onApprove, onReject }) {
@@ -177,9 +181,9 @@ function ListingModal({ listing, onClose, onApprove, onReject }) {
   }, [onClose]);
   return <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}><section className="detail-modal" role="dialog" aria-modal="true" aria-label={`جزئیات آگهی ${listing.id}`}>
     <header className="modal-head"><div><span className="eyebrow">پروندهٔ آگهی</span><h2>آگهی #{listing.id}</h2></div><button className="close-button" onClick={onClose} aria-label="بستن">×</button></header>
-    <div className="modal-scroll"><div className="detail-photo">{listing.photo_count > 0 && <Photo alt="عکس آگهی" src={photoUrl(listing.id, photo)} />}{listing.photo_count > 1 && <div className="photo-nav">{Array.from({ length: listing.photo_count }, (_, i) => <button className={photo === i ? 'selected' : ''} key={i} onClick={() => setPhoto(i)}>{(i + 1).toLocaleString('fa-IR')}</button>)}</div>}</div>
-      <div className="detail-status"><Status value={listing.status}/><span>ثبت {new Date(listing.created_at).toLocaleString('fa-IR')}</span></div>
-      <h3>{fields.brand} {fields.model}</h3><div className="spec-grid"><Spec label="رم" value={fields.ram}/><Spec label="حافظه" value={fields.storage}/><Spec label="وضعیت" value={fields.condition}/><Spec label="قیمت" value={money(fields.price)}/><Spec label="تماس عمومی آگهی" value={fields.contact}/><Spec label="فروشنده" value={listing.seller_username ? `@${listing.seller_username}` : `شناسه ${listing.seller_id ?? '—'}`}/></div>
+    <div className="modal-scroll"><div className="detail-photo">{listing.photo_count > 0 && <Photo alt="عکس آگهی" src={photoUrl(listing.id, photo)} />}{listing.photo_count > 1 && <div className="photo-nav">{Array.from({ length: listing.photo_count }, (_, i) => <button className={photo === i ? 'selected' : ''} key={i} onClick={() => setPhoto(i)}>{(i + 1).toLocaleString(LOCALE)}</button>)}</div>}</div>
+      <div className="detail-status"><Status value={listing.status}/><span>ثبت {new Date(listing.created_at).toLocaleString(LOCALE)}</span></div>
+      <h3>{fields.brand} {fields.model}</h3><div className="spec-grid"><Spec label="دسته" value={CATEGORIES[categoryOf(fields)]}/>{specList(fields).map(([label, value]) => <Spec key={label} label={label} value={value}/>)}<Spec label="وضعیت" value={fields.condition}/><Spec label="قیمت" value={money(fields.price)}/><Spec label="تماس عمومی آگهی" value={fields.contact}/><Spec label="فروشنده" value={listing.seller_username ? `@${listing.seller_username}` : `شناسه ${listing.seller_id ?? '—'}`}/></div>
       {listing.reject_reason && <div className="reject-note">دلیل رد قبلی: {listing.reject_reason}</div>}
       {listing.has_receipt && listing.pending_payment_id && <div className="receipt-box"><div><b>رسید پرداخت</b><small>فقط برای بررسی مدیران</small></div><Photo src={receiptUrl(listing.id, listing.pending_payment_id)} alt="رسید پرداخت" /></div>}
     </div>
